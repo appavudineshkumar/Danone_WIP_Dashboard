@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Danone WIP Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ============================= TOKENS ============================= */
+:root{
+  --navy:#0E2A5B;
+  --navy-2:#0E2A5B;
+  --blue:#1565D8;
+  --blue-deep:#0B4FB8;
+  --blue-pale:#EAF2FF;
+  --green:#16A34A;
+  --green-pale:#E7F7ED;
+  --orange:#F59E0B;
+  --orange-pale:#FFF4E0;
+  --red:#E5484D;
+  --red-pale:#FDEAEA;
+  --purple:#7C4DFF;
+  --purple-pale:#F1EBFF;
+  --bg:#F3F6FB;
+  --card:#FFFFFF;
+  --border:#E6EAF1;
+  --text:#16233F;
+  --text-mid:#4B5670;
+  --text-dim:#8A93A6;
+  --radius:14px;
+  --shadow:0 1px 2px rgba(16,30,60,.04), 0 8px 24px -12px rgba(16,30,60,.10);
+  --font: 'Segoe UI', 'Inter', Roboto, -apple-system, BlinkMacSystemFont, Tahoma, Geneva, Verdana, sans-serif;
+}
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{margin:0; padding:0; min-height:100%;}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+body{font-family:var(--font); background:var(--bg); color:var(--text); -webkit-font-smoothing:antialiased;}
+button{font-family:inherit; cursor:pointer;}
+input{font-family:inherit;}
+::-webkit-scrollbar{width:8px; height:8px;}
+::-webkit-scrollbar-thumb{background:#CBD5E5; border-radius:8px;}
+
+/* ============================= LOGIN ============================= */
+#loginScreen{
+  position:fixed; inset:0; z-index:999;
+  display:flex;
+  transition:opacity .6s ease, transform .6s ease;
+  font-family:var(--font);
+}
+#loginScreen.leaving{opacity:0; transform:scale(1.02); pointer-events:none;}
+
+/* ---- Left brand panel ---- */
+.login-brand-panel{
+  position:relative; width:44%; min-width:420px; background:var(--navy); overflow:hidden;
+  display:flex; flex-direction:column; justify-content:space-between;
+  padding:52px 56px; color:#fff;
+}
+.login-dot-grid{position:absolute; inset:0; opacity:.10;
+  background-image:radial-gradient(rgba(255,255,255,.9) 1.4px, transparent 1.4px);
+  background-size:26px 26px; animation:dotDrift 30s linear infinite;}
+@keyframes dotDrift{0%{background-position:0 0;} 100%{background-position:130px 130px;}}
+.login-brand-glow{position:absolute; width:520px; height:520px; border-radius:50%;
+  background:radial-gradient(circle, rgba(76,154,255,.22), transparent 70%);
+  top:-160px; right:-160px; animation:glowPulse 7s ease-in-out infinite;}
+@keyframes glowPulse{0%,100%{opacity:.6; transform:scale(1);} 50%{opacity:1; transform:scale(1.08);}}
+
+.login-brand-top{position:relative; z-index:2; display:flex; align-items:center; gap:12px; animation:fadeUp .7s ease .1s both;}
+.login-brand-top .logo-badge{background:#fff; border-radius:9px; padding:7px 12px; display:flex; align-items:center; box-shadow:0 8px 18px -6px rgba(0,0,0,.35);}
+.login-brand-top img{height:26px; width:auto; display:block;}
+.login-brand-top span{font-size:12px; font-weight:700; letter-spacing:1.2px; color:rgba(255,255,255,.65); text-transform:uppercase; border-left:1px solid rgba(255,255,255,.25); padding-left:12px;}
+
+.login-brand-rings{position:absolute; right:-90px; bottom:-90px; width:340px; height:340px; z-index:1; opacity:.5;}
+.login-brand-rings svg{width:100%; height:100%; animation:ringSpin 60s linear infinite;}
+@keyframes ringSpin{to{transform:rotate(360deg);}}
+
+.login-brand-mid{position:relative; z-index:2; animation:fadeUp .7s ease .25s both;}
+.login-brand-mid h1{font-size:34px; font-weight:800; line-height:1.25; letter-spacing:.2px;}
+.login-brand-mid p{font-size:14.5px; color:rgba(255,255,255,.68); margin-top:12px; line-height:1.6; max-width:380px;}
+
+.login-features{list-style:none; margin-top:20px; display:flex; flex-direction:column; gap:9px; animation:fadeUp .7s ease .32s both;}
+.login-features li{display:flex; align-items:center; gap:10px; font-size:13px; color:rgba(255,255,255,.78); font-weight:500;}
+.login-features li b{width:18px; height:18px; border-radius:50%; background:rgba(76,222,128,.18); color:#4ADE80; display:flex; align-items:center; justify-content:center; font-size:11px; flex-shrink:0;}
+
+.login-live-tag{display:inline-flex; align-items:center; gap:7px; margin-top:22px; padding:6px 13px; border-radius:20px; background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.16); font-size:11.5px; font-weight:600; color:rgba(255,255,255,.85);}
+.login-live-dot{width:7px; height:7px; border-radius:50%; background:#4ADE80; box-shadow:0 0 0 3px rgba(74,222,128,.28); animation:dotPulse 1.8s ease-in-out infinite;}
+@keyframes dotPulse{0%,100%{opacity:1;} 50%{opacity:.4;}}
+
+/* mini animated KPI bars — a tasteful nod to the dashboard, not decoration for its own sake */
+
+.login-brand-foot{position:relative; z-index:2; font-size:11px; color:rgba(255,255,255,.4); animation:fadeUp .7s ease .5s both;}
+
+/* ---- Right form panel ---- */
+.login-form-panel{flex:1; background:#FBFCFE; display:flex; align-items:center; justify-content:center; position:relative; overflow:hidden;}
+.login-form-panel::before{content:''; position:absolute; inset:0;
+  background-image:linear-gradient(#EAEFF7 1px, transparent 1px), linear-gradient(90deg, #EAEFF7 1px, transparent 1px);
+  background-size:44px 44px; mask-image:radial-gradient(ellipse 750px 650px at 50% 42%, #000 25%, transparent 80%); opacity:.9;}
+.login-form-panel::after{content:''; position:absolute; inset:0;
+  background-image:radial-gradient(#D7E3F6 1.6px, transparent 1.6px);
+  background-size:26px 26px; mask-image:radial-gradient(ellipse 620px 520px at 82% 12%, #000 0%, transparent 70%); opacity:.8;}
+.login-corner-accent{position:absolute; top:-70px; right:-70px; width:220px; height:220px; border-radius:50%;
+  background:radial-gradient(circle, rgba(21,101,216,.10), transparent 70%);}
+
+.login-form-wrap{position:relative; z-index:2; width:360px; max-width:86vw; animation:fadeUp .7s ease .2s both;}
+.login-form-eyebrow{font-size:11.5px; font-weight:700; letter-spacing:.8px; color:#1565D8; text-transform:uppercase;}
+.login-title{color:var(--navy); font-size:26px; font-weight:800; letter-spacing:.2px; margin-top:8px;}
+.login-sub{color:var(--text-dim); font-size:13px; margin-top:8px; line-height:1.6; font-weight:400;}
+.login-sub .cursor{display:none;}
+
+.login-form{margin-top:32px; text-align:left;}
+.login-label{color:var(--text-mid); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.6px; margin-bottom:8px; display:block;}
+.login-input{
+  width:100%; padding:13px 16px; border-radius:9px; border:1.5px solid var(--border);
+  background:#F7F9FC; color:var(--text); font-size:14.5px; outline:none; margin-bottom:20px;
+  transition:border-color .2s, background .2s, box-shadow .2s;
+}
+.login-input::placeholder{color:#A7B0C2;}
+.login-input:focus{border-color:#1565D8; background:#fff; box-shadow:0 0 0 3px rgba(21,101,216,.12);}
+.login-btn{
+  position:relative; width:100%; padding:14px; border:none; border-radius:9px; font-weight:700; font-size:14px;
+  background:var(--navy); color:#fff; letter-spacing:.3px; overflow:hidden;
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  transition:transform .15s ease, box-shadow .15s ease, background .2s ease;
+  box-shadow:0 14px 28px -14px rgba(14,42,91,.55);
+}
+.login-btn:hover{transform:translateY(-1px); background:#123566; box-shadow:0 18px 34px -14px rgba(14,42,91,.65);}
+.login-btn-arrow{transition:transform .2s ease; font-size:16px;}
+.login-btn:hover .login-btn-arrow{transform:translateX(3px);}
+.login-btn:active{transform:translateY(0);}
+.spinner{width:14px; height:14px; border-radius:50%; border:2px solid rgba(255,255,255,.4); border-top-color:#fff; animation:spin .7s linear infinite; display:none;}
+.spinner.on{display:inline-block;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.login-foot{color:#A7B0C2; font-size:10.5px; margin-top:22px; letter-spacing:.2px; text-align:center;}
+
+@keyframes fadeUp{from{opacity:0; transform:translateY(12px);} to{opacity:1; transform:translateY(0);}}
+
+@media (max-width:820px){
+  .login-brand-panel{display:none;}
+  .login-form-panel{width:100%;}
+}
+
+/* ============================= APP SHELL ============================= */
+#app{display:none; position:relative;}
+#app.show{display:block; animation:appIn .6s cubic-bezier(.16,1,.3,1) both;}
+.header-corner-unify{position:absolute; top:0; left:0; width:88px; height:122px; background:var(--navy); z-index:0; pointer-events:none;}
+@keyframes appIn{from{opacity:0; transform:translateY(10px);} to{opacity:1; transform:translateY(0);}}
+
+.top-accent{height:30px; background:var(--navy);}
+.topbar-wrap{position:relative; height:92px; display:flex; align-items:stretch; background:#fff; overflow:visible;}
+.topbar-wrap::after{content:''; position:absolute; left:88px; right:0; bottom:0; height:1px; background:var(--border);}
+.topbar-navy-corner{position:absolute; top:0; left:0; width:88px; height:100%; background:var(--navy); z-index:1;}
+.logo-float-card{
+  position:absolute; left:18px; top:0; z-index:3;
+  background:#fff; border-radius:16px; padding:8px 18px;
+  box-shadow:0 14px 30px -10px rgba(16,30,60,.28), 0 2px 8px rgba(16,30,60,.06);
+  display:flex; align-items:center;
+}
+.topbar{
+  flex:1; display:flex; align-items:center; justify-content:space-between;
+  padding:4px 26px 10px 268px; gap:20px; flex-wrap:wrap; position:relative; z-index:2;
+}
+.topbar-left{display:flex; align-items:flex-start; gap:20px; align-self:flex-start;}
+.brand-logo{height:44px; width:auto; object-fit:contain; flex-shrink:0; box-shadow:none; border:none; border-radius:0; display:block;}
+.topbar-titles h1{font-size:28px; font-weight:700; letter-spacing:.2px; color:var(--navy); line-height:1.2; font-family:'Segoe UI',var(--font);}
+.topbar-titles p{font-size:15px; color:var(--text-dim); margin-top:3px; font-weight:400;}
+.topbar-right{display:flex; align-items:center; gap:10px; flex-wrap:wrap;}
+.pill{
+  background:#fff; border:1px solid var(--border); border-radius:10px;
+  padding:7px 14px; font-size:12px; color:var(--text-dim); min-width:112px; font-weight:400;
+}
+.pill b{display:block; font-size:16px; color:var(--navy); font-weight:600; margin-top:2px;}
+.status-pill{background:var(--navy); border:1px solid var(--navy); border-radius:10px; padding:8px 16px; font-size:16px; font-weight:600; display:flex; align-items:center; gap:7px; color:#fff;}
+.dot{width:8px; height:8px; border-radius:50%; background:#9CA3AF;}
+.dot.live{background:#4ADE80; box-shadow:0 0 0 3px rgba(74,222,128,.3);}
+.btn{
+  border:none; border-radius:10px; padding:9px 16px; font-weight:700; font-size:12.5px;
+  display:flex; align-items:center; gap:7px; transition:transform .12s, box-shadow .12s;
+}
+.btn:hover{transform:translateY(-1px);}
+.btn-primary{background:var(--blue); color:#fff; box-shadow:0 6px 16px -4px rgba(21,101,216,.5);}
+.btn-ghost{background:#fff; color:var(--navy); border:1px solid var(--border);}
+.btn-ghost:hover{background:var(--blue-pale); border-color:var(--blue);}
+
+.layout{display:flex; min-height:calc(100vh - 122px);}
+.sidebar{
+  width:88px; background:var(--navy); border-right:1px solid rgba(255,255,255,.06);
+  display:flex; flex-direction:column; align-items:center; padding:18px 0; gap:4px; flex-shrink:0;
+}
+.nav-item{
+  width:72px; padding:10px 4px; border-radius:12px; display:flex; flex-direction:column; align-items:center; gap:5px;
+  color:rgba(255,255,255,.6); font-size:12.5px; font-weight:500; transition:background .15s, color .15s;
+}
+.nav-item svg{width:20px; height:20px;}
+.nav-item:hover{background:rgba(255,255,255,.08); color:#fff;}
+.nav-item.active{background:var(--blue); color:#fff; box-shadow:0 6px 14px -4px rgba(21,101,216,.6);}
+
+main{flex:1; padding:20px 24px 0; min-width:0;}
+.app-footer{
+  background:var(--blue-pale); border-top:1px solid var(--border); color:var(--navy);
+  display:flex; justify-content:space-between; padding:12px 26px; font-size:11px; font-weight:600;
+  flex-wrap:wrap; gap:6px;
+}
+.page{display:none; animation:fadeUp .4s ease both;}
+.page.active{display:block;}
+
+/* ============================= EMPTY STATE ============================= */
+.empty-state{
+  background:var(--card); border:1.5px dashed #C7D2E4; border-radius:18px;
+  padding:60px 30px; text-align:center; margin-top:10px;
+}
+.empty-state h3{font-size:17px; margin-bottom:6px;}
+.empty-state p{color:var(--text-mid); font-size:13px; max-width:420px; margin:0 auto 18px;}
+.dropzone{
+  border:2px dashed #B9C6DE; border-radius:14px; padding:26px; max-width:420px; margin:0 auto;
+  background:var(--blue-pale); transition:border-color .15s, background .15s;
+}
+.dropzone.drag{border-color:var(--blue); background:#DCEBFF;}
+
+/* ============================= CARDS / GRID ============================= */
+.kpi-row{display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:16px;}
+.kpi{
+  background:var(--card); border:1px solid var(--border); border-radius:16px;
+  padding:20px 22px; box-shadow:var(--shadow); position:relative; overflow:hidden;
+  display:flex; align-items:center; justify-content:center; gap:40px; cursor:pointer;
+  transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.kpi:hover{transform:translateY(-2px); box-shadow:0 14px 30px -12px rgba(16,30,60,.18); border-color:#D3DCEA;}
+.kpi:active{transform:translateY(0);}
+.kpi-icon{width:64px; height:64px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0;}
+.kpi-body{display:flex; flex-direction:column; justify-content:center; min-width:0;}
+.kpi-label{font-size:16px; font-weight:600; letter-spacing:.4px; text-transform:uppercase; font-family:'Segoe UI',var(--font);}
+.kpi-value{font-size:44px; font-weight:700; line-height:1.2; color:var(--text); font-family:'Segoe UI',var(--font);}
+.kpi-value span{font-size:16px; font-weight:600; color:var(--text-dim); margin-left:4px;}
+.kpi-sub{font-size:13px; color:var(--text-dim); margin-top:3px;}
+
+.grid-2{display:grid; grid-template-columns:1.1fr 1.1fr .9fr .9fr; gap:14px; margin-bottom:14px;}
+.card{background:var(--card); border:1px solid var(--border); border-radius:var(--radius); padding:16px; box-shadow:var(--shadow);}
+.card-title{font-size:13.5px; font-weight:800; letter-spacing:.2px; color:var(--navy); margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;}
+.legend-row{display:flex; align-items:center; justify-content:center; gap:16px; font-size:13px; color:var(--text-mid); font-weight:600;}
+.legend-dot{width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:5px;}
+
+.bar-row{display:flex; align-items:center; gap:12px; margin-bottom:18px; font-size:13px; transition:transform .15s ease;}
+.bar-row[onclick]:hover{transform:translateX(3px);}
+.bar-label{width:100px; flex-shrink:0; color:var(--text); font-weight:600;}
+.bar-track{flex:1; display:flex; align-items:center; gap:10px;}
+.bar-fill{
+  height:20px; border-radius:10px; flex-shrink:0; position:relative; overflow:hidden;
+  transition:width 1s cubic-bezier(.22,1,.36,1);
+}
+.bar-fill::after{
+  content:''; position:absolute; top:0; left:-60%; width:35%; height:100%;
+  background:linear-gradient(100deg, transparent, rgba(255,255,255,.4), transparent);
+  animation:barShine 3.5s ease-in-out infinite;
+}
+@keyframes barShine{0%{left:-60%;} 45%{left:120%;} 100%{left:120%;}}
+.bar-val{font-weight:800; flex-shrink:0; font-size:13.5px; color:var(--text);}
+.total-strip{background:var(--blue-pale); border-radius:10px; padding:9px 12px; display:flex; justify-content:space-between; font-size:12.5px; font-weight:700; color:var(--navy); margin-top:4px;}
+
+.dept-grid{display:grid; grid-template-columns:1fr 1fr 1fr;}
+.card-account{display:flex; flex-direction:column;}
+.dept-grid-wrap{flex:1; display:flex; align-items:center;}
+.dept-grid-wrap .dept-grid{width:100%;}
+.card-query{display:flex; flex-direction:column;}
+.query-content-wrap{flex:1; display:flex; flex-direction:column; justify-content:center;}
+.dept-col{padding:0 14px; border-left:1px solid var(--border); animation:fadeUp .5s ease both;}
+.dept-col:nth-child(1){animation-delay:.05s;}
+.dept-col:nth-child(2){animation-delay:.15s;}
+.dept-col:nth-child(3){animation-delay:.25s;}
+.dept-col:first-child{border-left:none; padding-left:0;}
+.dept-col h4{font-size:15px; font-weight:700; color:var(--navy); margin-bottom:16px; text-align:center;}
+.dept-stat{margin-bottom:15px; display:flex; align-items:center; gap:11px; font-size:15px;}
+.dstat-chip{width:40px; height:17px; border-radius:5px; flex-shrink:0; position:relative; overflow:hidden; transform-origin:left; animation:chipGrow .7s cubic-bezier(.22,1,.36,1) both;}
+.dept-stat:nth-child(2) .dstat-chip{animation-delay:.1s;}
+.dept-stat:nth-child(3) .dstat-chip{animation-delay:.2s;}
+.dept-stat:nth-child(4) .dstat-chip{animation-delay:.3s;}
+.dstat-chip::after{
+  content:''; position:absolute; top:0; left:-60%; width:35%; height:100%;
+  background:linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent);
+  animation:barShine 3.5s ease-in-out infinite;
+}
+@keyframes chipGrow{from{transform:scaleX(0);} to{transform:scaleX(1);}}
+.dstat-txt{font-weight:700; color:var(--text);}
+.dstat-txt small{font-weight:600; color:var(--text-dim); font-size:12.5px;}
+.dept-total{text-align:center; margin-top:14px; padding-top:14px; border-top:1px dashed var(--border); font-size:13px; color:var(--text-dim);}
+.dept-total b{display:block; font-size:26px; color:var(--text); font-weight:800; margin-top:3px;}
+
+.donut-wrap{display:flex; align-items:center; gap:32px;}
+.target-track-wrap{margin-top:16px;}
+.target-track{position:relative; height:10px; background:#EEF2F8; border-radius:6px; margin:0 4px 10px;}
+.target-fill{height:100%; border-radius:6px; background:linear-gradient(90deg,#FA7309,#22A35D); width:0; transition:width 1.1s cubic-bezier(.22,1,.36,1); position:relative; overflow:hidden;}
+.target-fill::after{
+  content:''; position:absolute; top:0; left:-60%; width:35%; height:100%;
+  background:linear-gradient(100deg, transparent, rgba(255,255,255,.5), transparent);
+  animation:barShine 3.5s ease-in-out infinite;
+}
+.target-marker{position:absolute; top:-4px; width:2px; height:18px; background:var(--navy); transform:translateX(-50%);}
+.target-marker span{position:absolute; top:-18px; left:50%; transform:translateX(-50%); font-size:10px; font-weight:700; color:var(--navy); white-space:nowrap;}
+.target-caption{font-size:12.5px; color:var(--text-dim); text-align:center; line-height:1.5;}
+.trend-canvas-wrap{margin:14px 0 18px; padding:6px 4px 0; position:relative; height:280px;}
+.trend-summary{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; padding-top:14px; border-top:1px dashed var(--border);}
+.trend-summary-item{text-align:center; animation:fadeUp .5s ease both;}
+.trend-summary-item:nth-child(1){animation-delay:.05s;}
+.trend-summary-item:nth-child(2){animation-delay:.15s;}
+.trend-summary-item:nth-child(3){animation-delay:.25s;}
+.trend-summary-item:nth-child(4){animation-delay:.35s;}
+.trend-summary-item .ts-label{font-size:10.5px; color:var(--text-dim); font-weight:700; text-transform:uppercase; letter-spacing:.3px;}
+.trend-summary-item .ts-val{font-size:19px; font-weight:800; color:var(--navy); margin-top:3px;}
+.target-caption b{color:var(--navy); font-weight:800;}
+.dstack{display:flex; flex-direction:column; gap:14px; flex:1;}
+.dstack-item{animation:fadeUp .5s ease both;}
+.dstack-item:nth-child(1){animation-delay:.05s;}
+.dstack-item:nth-child(2){animation-delay:.15s;}
+.dstack-item:nth-child(3){animation-delay:.25s;}
+.dstack-label{font-size:13px; color:var(--text-dim); font-weight:600;}
+.dstack-val{font-size:23px; font-weight:800; margin-top:2px;}
+.dstack-unit{font-size:12.5px; color:var(--text-dim); font-weight:600; margin-left:4px;}
+.qchip{display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border:1px solid var(--border); border-radius:10px; margin-bottom:8px; font-size:12.5px; font-weight:600; color:var(--navy); animation:fadeUp .5s ease both;}
+.qchip:nth-child(3){animation-delay:.08s;}
+.qchip:nth-child(4){animation-delay:.16s;}
+.qchip:nth-child(5){animation-delay:.24s;}
+.qchip b{font-size:14px; color:var(--text);}
+.pr-legend{display:flex; flex-direction:column; gap:10px;}
+.pr-item{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 12px; border:1px solid var(--border); border-radius:10px; cursor:pointer; animation:fadeUp .5s ease both;}
+.pr-item:nth-child(1){animation-delay:.05s;}
+.pr-item:nth-child(2){animation-delay:.15s;}
+.pr-item:nth-child(3){animation-delay:.25s;}
+.pr-item-left{display:flex; align-items:center; gap:9px;}
+.pr-item .legend-dot{width:11px; height:11px; margin:0;}
+.pr-item b{font-size:15px; font-weight:700; color:var(--text);}
+.pr-item small{font-size:15px; color:var(--text-dim); font-weight:800;}
+.donut-canvas-box{position:relative; width:172px; height:172px; flex-shrink:0;}
+.donut-center{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;}
+.donut-center b{font-size:32px; line-height:1; color:var(--text);}
+.donut-center span{font-size:11.5px; color:var(--text-dim); font-weight:700; margin-top:3px;}
+.donut-stats{flex:1; font-size:11.5px;}
+.donut-stat-row{display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed var(--border);}
+.donut-stat-row:last-child{border-bottom:none;}
+.tag{padding:4px 9px; border-radius:20px; font-size:10.5px; font-weight:800;}
+.tag-green{background:var(--green-pale); color:var(--green);}
+.tag-orange{background:var(--orange-pale); color:#B45309;}
+.tag-red{background:var(--red-pale); color:var(--red);}
+
+.grid-3{display:grid; grid-template-columns:1.5fr .8fr 1fr; gap:14px; margin-bottom:14px;}
+.alert-item{display:flex; align-items:center; gap:16px; padding:16px 6px; border-bottom:1px solid var(--border); animation:fadeUp .5s ease both;}
+.alert-item:nth-child(1){animation-delay:.05s;}
+.alert-item:nth-child(2){animation-delay:.15s;}
+.alert-item:nth-child(3){animation-delay:.25s;}
+.alert-item:nth-child(4){animation-delay:.35s;}
+.alert-item:last-child{border-bottom:none;}
+.alert-ic{width:44px; height:44px; border-radius:50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:19px; color:#fff; font-weight:800;}
+.alert-item b{font-size:15.5px; display:block; font-weight:700;}
+.alert-item span{font-size:13px; color:var(--text-dim);}
+.alert-chev{margin-left:auto; color:var(--text-dim); font-size:18px;}
+
+/* ============================= TABLE PAGES ============================= */
+.toolbar{display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap;}
+.search-input{padding:9px 12px; border:1px solid var(--border); border-radius:9px; font-size:12.5px; width:240px; background:#fff;}
+.filter-chip{padding:7px 13px; border-radius:20px; border:1px solid var(--border); background:#fff; font-size:11.5px; font-weight:700; color:var(--text-mid);}
+.filter-chip.active{background:var(--blue); color:#fff; border-color:var(--blue);}
+table{width:100%; border-collapse:collapse; background:#fff; border-radius:var(--radius); overflow:hidden; font-size:12px;}
+thead th{background:#F7F9FC; text-align:left; padding:10px 12px; font-size:10.5px; text-transform:uppercase; letter-spacing:.4px; color:var(--text-mid); border-bottom:1px solid var(--border);}
+tbody td{padding:9px 12px; border-bottom:1px solid #F0F3F8; color:var(--text-mid);}
+tbody tr:hover{background:#FAFBFD;}
+.badge{padding:3px 9px; border-radius:20px; font-size:10px; font-weight:800; white-space:nowrap;}
+.table-wrap{background:#fff; border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; box-shadow:var(--shadow);}
+.table-scroll{max-height:520px; overflow:auto;}
+.row-count{font-size:11.5px; color:var(--text-dim); margin-bottom:8px;}
+.detail-header{
+  background:#fff; border:1px solid var(--border); border-left:5px solid #1565D8; border-radius:14px;
+  padding:18px 22px; box-shadow:var(--shadow);
+}
+.detail-header h2{font-size:22px; font-weight:800; margin-bottom:5px; font-family:'Segoe UI',var(--font);}
+
+.settings-block{background:#fff; border:1px solid var(--border); border-radius:var(--radius); padding:18px; margin-bottom:14px; box-shadow:var(--shadow);}
+.settings-block h4{font-size:13px; margin-bottom:10px;}
+.def-row{display:flex; gap:10px; padding:7px 0; border-bottom:1px dashed var(--border); font-size:12px;}
+.def-row b{width:150px; flex-shrink:0; color:var(--navy);}
+.def-row span{color:var(--text-mid);}
+
+@media (max-width:1200px){
+  .kpi-row{grid-template-columns:repeat(3,1fr);}
+  .grid-2{grid-template-columns:1fr 1fr;}
+  .grid-3{grid-template-columns:1fr 1fr;}
+}
+@media (max-width:760px){
+  .kpi-row{grid-template-columns:repeat(2,1fr);}
+  .grid-2, .grid-3{grid-template-columns:1fr;}
+  .sidebar{width:64px;}
+  .nav-item{width:52px; font-size:9px;}
+  .topbar-navy-corner{width:64px;}
+  .logo-float-card{padding:8px 12px; left:8px;}
+  .brand-logo{height:38px;}
+  .topbar{padding-left:150px;}
+  .topbar-titles h1{font-size:18px;}
+}
+</style>
+</head>
+<body>
+
+<!-- ============================= LOGIN SCREEN ============================= -->
+<div id="loginScreen">
+  <div class="login-brand-panel">
+    <div class="login-dot-grid"></div>
+    <div class="login-brand-glow"></div>
+    <div class="login-brand-rings">
+      <svg viewBox="0 0 340 340" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="170" cy="170" r="168" fill="none" stroke="rgba(255,255,255,.10)" stroke-width="1.5"/>
+        <circle cx="170" cy="170" r="132" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="1.5" stroke-dasharray="6 10"/>
+        <circle cx="170" cy="170" r="96" fill="none" stroke="rgba(76,154,255,.22)" stroke-width="1.5"/>
+      </svg>
+    </div>
+
+    <div class="login-brand-top">
+      <div class="logo-badge"><img id="loginLogo" alt="Danone"></div>
+      <span>Operations</span>
+    </div>
+
+    <div class="login-brand-mid">
+      <h1>Daily Operations<br>Dashboard</h1>
+      <p>Real-time WIP tracking, delivery performance and query management for EDP, Waters and SN — built for SGX Graphics prepress operations.</p>
+      <ul class="login-features">
+        <li><b>✓</b>Live tracker parsing, zero manual entry</li>
+        <li><b>✓</b>Runs fully in your browser — no server</li>
+        <li><b>✓</b>Cross-department visibility in one view</li>
+      </ul>
+      <div class="login-live-tag"><span class="login-live-dot"></span>Live tracker data, parsed locally</div>
+    </div>
+
+    <div class="login-brand-foot">SGX Graphics · Prepress Operations</div>
+  </div>
+
+  <div class="login-form-panel">
+    <div class="login-corner-accent"></div>
+    <div class="login-form-wrap">
+      <div class="login-form-eyebrow">Welcome</div>
+      <div class="login-title">Sign in to continue</div>
+      <div class="login-sub" id="loginTypedSub">Enter your name to open the dashboard. This is a local visual gate, not an authentication system.</div>
+      <div class="login-form">
+        <label class="login-label">Your Name</label>
+        <input class="login-input" id="loginName" placeholder="e.g. Dinesh" autocomplete="off">
+        <button class="login-btn" id="loginBtn">
+          <span id="loginBtnText">Enter Dashboard</span>
+          <span class="spinner" id="loginSpinner"></span>
+          <span class="login-btn-arrow" id="loginBtnArrow">→</span>
+        </button>
+      </div>
+      <div class="login-foot">No credentials are checked or stored — this screen is a visual gate only.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================= APP ============================= -->
+<div id="app">
+  <div class="header-corner-unify"></div>
+  <div class="top-accent"></div>
+  <div class="topbar-wrap">
+    <div class="topbar-navy-corner"></div>
+    <div class="logo-float-card"><img id="topLogo" class="brand-logo" alt="Danone"></div>
+    <div class="topbar">
+      <div class="topbar-left">
+        <div class="topbar-titles">
+          <h1>DAILY OPERATIONS DASHBOARD</h1>
+          <p>WIP Overview &amp; Delivery Performance</p>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="pill">Date<b id="pillDate">--</b></div>
+        <div class="pill">Refresh Time<b id="pillRefresh">Not loaded</b></div>
+        <div class="status-pill"><span class="dot" id="statusDot"></span><span id="statusText">No Data</span></div>
+        <button class="btn btn-ghost" id="exportBtn">⬇ Export CSV</button>
+        <button class="btn btn-primary" id="loadBtn">📂 Load Tracker</button>
+        <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+      </div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <nav class="sidebar" id="sidebar"></nav>
+    <main>
+
+      <!-- SUMMARY -->
+      <section class="page active" id="page-summary">
+        <div id="summaryEmpty" class="empty-state">
+          <h3>No tracker data loaded yet</h3>
+          <p>Load your <b>CELL_4_Danone_Schedule_Tracker</b> workbook to populate live KPIs, department breakdowns, delivery progress and query tracking — all computed in your browser, nothing is uploaded anywhere.</p>
+          <div class="dropzone" id="dropzone">Drag &amp; drop the tracker .xlsx here, or click "Load Tracker" above</div>
+        </div>
+
+        <div id="summaryContent" style="display:none;">
+          <div class="kpi-row" id="kpiRow"></div>
+
+          <div class="grid-2">
+            <div class="card card-query">
+              <div class="card-title">WIP STATUS BREAKDOWN</div>
+              <div class="query-content-wrap">
+              <div id="statusBars"></div>
+              <div class="total-strip" onclick="drillTotalWIP()" style="cursor:pointer"><span>Total WIP</span><span id="statusTotal">0 Jobs</span></div>
+              </div>
+            </div>
+            <div class="card card-account">
+              <div class="card-title">WIP BY ACCOUNT</div>
+              <div class="legend-row" style="margin-bottom:10px;">
+                <span><span class="legend-dot" style="background:var(--green)"></span>Delivered</span>
+                <span><span class="legend-dot" style="background:var(--navy)"></span>Pending</span>
+                <span><span class="legend-dot" style="background:var(--red)"></span>Query</span>
+              </div>
+              <div class="dept-grid-wrap"><div class="dept-grid" id="deptGrid"></div></div>
+            </div>
+            <div class="card">
+              <div class="card-title">DELIVERY PROGRESS</div>
+              <div class="donut-wrap">
+                <div class="donut-canvas-box"><canvas id="deliveryDonut"></canvas>
+                  <div class="donut-center"><b id="deliveryPct">0%</b><span>DELIVERED</span></div>
+                </div>
+                <div class="dstack">
+                  <div class="dstack-item" onclick="drillDelivery('all')" style="cursor:pointer"><div class="dstack-label">Total Jobs</div><div class="dstack-val" style="color:var(--navy)"><span id="dsTotal">0</span><span class="dstack-unit">Jobs</span></div></div>
+                  <div class="dstack-item" onclick="drillDelivery('delivered')" style="cursor:pointer"><div class="dstack-label">Delivered</div><div class="dstack-val" style="color:var(--green)"><span id="dsDelivered">0</span><span class="dstack-unit">Jobs</span></div></div>
+                  <div class="dstack-item" onclick="drillDelivery('open')" style="cursor:pointer"><div class="dstack-label">Open</div><div class="dstack-val" style="color:var(--orange)"><span id="dsOpen">0</span><span class="dstack-unit">Jobs</span></div></div>
+                </div>
+              </div>
+              <div class="total-strip" id="deliveryStripe" style="margin-top:14px;">On Track</div>
+              <div class="target-track-wrap" id="targetTrackWrap">
+                <div class="target-track"><div class="target-fill" id="targetFill"></div><div class="target-marker" style="left:70%"><span>70%</span></div></div>
+                <div class="target-caption" id="targetCaption"></div>
+              </div>
+            </div>
+            <div class="card card-query">
+              <div class="card-title">QUERY SUMMARY</div>
+              <div class="query-content-wrap">
+              <div class="donut-canvas-box" style="margin:0 auto 12px; width:172px; height:172px;"><canvas id="queryDonut"></canvas>
+                <div class="donut-center" style="top:20px;"><b style="font-size:30px;"><span id="queryCountLbl">0</span><span class="dstack-unit" style="font-size:13px;">Jobs</span></b><span id="queryPctLbl" style="font-size:12px;">0% Query Rate</span></div>
+              </div>
+              <div class="qchip" onclick="drillQuerySummary('total')" style="cursor:pointer"><span>📋 Total Queries</span><b id="qTotal">0</b></div>
+              <div class="qchip" onclick="drillQuerySummary('open')" style="cursor:pointer"><span>👤 Open Queries</span><b id="qOpen" style="color:var(--red)">0</b></div>
+              <div class="qchip" onclick="drillQuerySummary('answered')" style="cursor:pointer"><span>📄 Resolved</span><b id="qAnswered" style="color:var(--green)">0</b></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="card">
+              <div class="card-title" id="trendCardTitle">WIP TREND (THIS WEEK)</div>
+              <div class="trend-canvas-wrap"><canvas id="trendChart"></canvas></div>
+              <div class="trend-summary" id="trendSummary"></div>
+            </div>
+            <div class="card">
+              <div class="card-title">WIP BY PRIORITY</div>
+              <div class="donut-canvas-box" style="margin:0 auto; width:150px; height:150px;"><canvas id="priorityDonut"></canvas>
+                <div class="donut-center"><b id="prTotal" style="font-size:30px;">0</b><span style="font-size:11px;">TOTAL</span></div>
+              </div>
+              <div class="pr-legend" style="margin-top:18px;">
+                <div class="pr-item" onclick="drillPriority('High')"><div class="pr-item-left"><span class="legend-dot" style="background:#FC3E42"></span><b>High</b></div><small id="prHigh">0</small></div>
+                <div class="pr-item" onclick="drillPriority('Medium')"><div class="pr-item-left"><span class="legend-dot" style="background:#FA7309"></span><b>Medium</b></div><small id="prMed">0</small></div>
+                <div class="pr-item" onclick="drillPriority('Low')"><div class="pr-item-left"><span class="legend-dot" style="background:#22A35D"></span><b>Low</b></div><small id="prLow">0</small></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-title">ALERTS &amp; HIGHLIGHTS</div>
+              <div id="alertsBox" style="border:1px solid var(--border); border-radius:12px; padding:2px 12px;"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DEPT PAGES (EDP / WATERS / SN) -->
+      <section class="page" id="page-edp"></section>
+      <section class="page" id="page-waters"></section>
+      <section class="page" id="page-sn"></section>
+
+      <!-- TRENDS -->
+      <section class="page" id="page-trends"></section>
+
+      <!-- QUERIES -->
+      <section class="page" id="page-queries"></section>
+
+      <!-- REPORTS -->
+      <section class="page" id="page-detail"></section>
+
+      <section class="page" id="page-reports"></section>
+
+      <!-- SETTINGS -->
+      <section class="page" id="page-settings"></section>
+
+    </main>
+  </div>
+
+  <div class="app-footer">
+    <span id="footAuto">ℹ️ Load the tracker to enable live data</span>
+    <span>Source: WIP Management System</span>
+    <span>Prepared by: SGX Graphics — Prepress Operations</span>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+   DANONE LOGO (embedded, single-file portability)
+============================================================================ */
+const LOGO_B64 = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAkGBxQSERUTExQVFRUXGB4aGRgYGRgYGhceFx4iHR4fFxoaHSggGR0mHR0bITEiJSkrLi8uFx8zODMtNygtLisBCgoKDg0OGxAQGzcmICYvMC0zMi01LS0tLy4tLTcvLy01LS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLf/AABEIAFwBcAMBEQACEQEDEQH/xAAcAAACAwEBAQEAAAAAAAAAAAAABwQFBgMCAQj/xABJEAACAAQCBwQFCQQIBgMAAAABAgADBBEFIQYHEjFBUWETcYGRIjKhscEUIzRCUnJzgtEzkrLSFhc1U1Rig7MVJMLD4fBDovH/xAAbAQACAwEBAQAAAAAAAAAAAAAABQMEBgIBB//EADYRAAEDAgQDBQcEAwEBAQAAAAEAAgMEEQUSITETQVEicYGRsRQVMjNhwdFCUqHwI+HxNAZi/9oADAMBAAIRAxEAPwB4wIRAhQMXxeTTJtznCjgN5PcOMSxQvlNmhRSzsiF3lLrGdZU17inQS1+03pMfDcPbDaHDWjV5uks+KvJtGLLMVOL1E7ObOmNfgWNvIZRfZBGz4WpXLUySfE4okSolVB71YUzshupI6gke6PHNB3Ch4rhq02V/h+ktRLt6Zccmz9u+KktFC/lbuVyDF6qI/FcfXVa7CtKJc2yv823X1T3Hh4wqmoXs1bqFpKTGYZuy/sn+PNX0UU4RAhECEQIXGoq0l+u6r94ge+Omtc7YLkuDdyoD6SUg31Mn99f1iQU0p/SVGaiIfqCJeklI2QqZJ/Ov6wGmlG7SgVER/UFYyZ6uLqwYdCD7oiLSN1KCDsukeL1ECEQIXwsBvMCF8DjmILIuvUCEQIXnbHMR7ZF16BjxCIEL4TAhfO0HMece2K8uvUeL1ECFDrcVkSf2s2Wn3mAiRkT3/CLrh0rG/EbKLJ0mpHNlqZRPLbEdmmlG7SuBURHZwVojgi4II5iICLKa69QIXwsBxgQgMDugQvsCEQIXnbHMR7ZF19BvHiF9gQuFVWS5YvMdUHNiB746axztguXOa3cqANJqQm3ymTf76/rEvs037So/aIv3BWNPUI4ujKw5qQfdELmluhClDgdl1jxeogQs5pjpUlDL4NNYegnxbp74tUtK6Z30VSqqmwN+qTdZik2pmGZOYsx57h0A4CNDHG2NuVoWaqJHSOzOK8iSYkVXOFLkpYwKF7rhTZQzj1VnbKfJUGI3Gy4aLlT5VGIhMiuspQVKFELRFxSrfsjbaq3wTGWkkJMJaXuB4p+oirUUwkGZm/qr1FXPpzkkN2/yP9LYqwIuMwYUEWWlBBFwvsC9RAhKrXVL+cpm5q4/dK/rDrCTo4dyUYmNWnvS2VScgLmGyVr08ll3qR3giAEHZekELtRYhNkttSpjoeakiOXxteLOF1617mm7TZMnQ3WQWZZNZa5yE3d3bY3DvEKarDrDNF5JpTV9zlk80zRCdNVHxCsSTKebMNkQXJ7o6YwvcGjcrl7wxpcUg9JtJJtZPaYWKruRQSAq8PHmY09PTNiZlCzs9Q6V+YqDh+LTZMxZqOwZTcZkjuI4gxI+Jj2lpCjZK5jg4FPzRjHEradZyZHcy/ZYbxGZqIDC8tK0UEwlZmCtogUy/OWOVD/KZ/pN+1fiftGNXC0cNunILMyuOd3eVotCdOplKwlTiZkg882l9V5jp5RVq6FsozM0PqrNLWOjOV2o9E5qWpWYiujBlYXBG4gwgc0tNjunjXBwuFQaxWIw6eQbGy7vvCLND89v95KtW/JckXLqXuPTbfzMaQtHRZ8OPVfpSSfQBPIe6Mid1qRslXptrDZmaTSNsoMmmje33DwHXfDqkw8AZpd+iUVVcScse3VLuZMZjdiWJ4k3JhqAANEtJJ3XlkI3giC68srrR7Smoo2BluSnGW2anw4HqIrz0scw7Q16qeGpfEdDp0Tt0Z0glVskTJeRGTod6Hr05GM9UU7oXZXJ9BO2ZuYJc64prCrlWYj5kbiR9dobYWAYjfr9ksxIkSDuWSwTSGfSzRMlueqkkqw5ERdmp45W5XBU4p3xuu0p36LaSyq6VtobOPXQ71PxHIxnaimdC6x26p9BUNmbcbq7iup1+ddIqhxV1HpN+1fiftGNVA0cNunILNTOPEd3lNLVC5NC5JJ+ebfn9VYTYmLTDuTbDjeI96NP9N/knzEixnEZk5iWD04t0goqLi9t+3qirrOF2W7+iUFbXTJzF5rs7HixJh6xjWCzRZJXPc43cV4ancDaKMBzsbece5he115lNr2XfC8VnU7h5MxkI5HI943Ed8cyRMkFnC66jkdGbtKd+hGlK10okgLNSwdeGe5l6H2RnaulMDvodk+pakTN+oVtjeKJSyHnPuUbuZ4Ad5iCKMyPDQppZRGwuKQ1bUTayoaY13mOcgATbkFHIRpWMZCyw0AWXkkfM++5K1uA6t58yzT2Epfs+s3luHn4RSlxJjdGC/orkWFyP1ebeqs8V0DYMqUwYi3pTJjADuAAvHMWIixMnkFxPhBuBEO8kqmxLRefIIBHaG1yUDEDvOyItw1kcgvt32S2pw+aE2tfuv8AhQOzI3ggxaBuljtDYqXTHdHLlEDZyvJDAiKbhqnUTgQtBgMkTNpGW62vf7J6H/3dFCpcWWcDqnFCwSXY4aei+Y/h6y1QKMs7nn3x7Syl5JK8r6ZsbWgBetGMTs3YN+Q+8R5WQXHEHijDavK7gO8PwtPC1PEQISw12D6J/q/9uHGE/r8PulOKfp8fsstqz/tOn/1P9p4u4h/53eHqFVofnt8fRPaZLDCzAEciLiM2CRsn5AO6xmlmr+RUIzyFEqcBcbOSt0I3DvEX6avfGbPNwqVRQseLt0KTE6UUYqwIZSQQd4IyMaAEEXCRkEGxTu1Y4yamjCubvKOweZFrqfLL8sZ3EIRHLcbHVPqGXiRWO40WZ1vY8Sy0iHIWaZbifqg92/xEXMMg0Mp8FUxGbXhjxWU0HwH5ZVKh/Zr6Uw9Bw8Tl4mLtXPwYyRvyVSlh4sgHLmp2snR0UlTtILSpua23KR6y/Hx6RHQVHFjsdwu62DhPuNivWrPHzTVQlsfmp3ono31T55ePSPMQg4keYbhe0M3DksdinfGdT5fm7HfpM/8AFf8AiMa2H5be4LMS/Md3lQihsDY2O490d3UdlrdA9MWo3EuYSadjmN+wT9ZfiIpVlGJhmb8XqrlJVGI2OyZGsGar4XOZSGVlUgjMEFl3QoogRUNBTSsIMBISLl7x3xpCs+E4tZ+OGRRpJQ2ecLHogA2vO4HiYQ4fBnlLjsPVO66bJGGjcpUYLhb1U9JMsekx8AOJPQCHcsrYmF7knijMjg0J66O6J09GgCIGfjMYAsT0+yOgjNz1Ukp1OnRaCGmjiGg16q2qqOXNXZmIrqeDAEe2IGvc03aVM5rXCxCUesXQsUv/ADEgHsibMu/YJ3W/ymHlDWGXsP39UmraQR9tmypdBMdNJVoxNpbkJM5WPHwOfnFisg4sRHMbKCkm4UgPI7q91y/S5X4I/jaK+FfKPf8AZWMS+YO77rBJLJvYE2FzbgN1z0zEMiQEutdS8GxWZSzVmymsw8iOTDiI4libK3K5dxyOjdmanzotpDLrZImJkwydOKn4jkYzNRTuhflK0ME7Zm5gkVpH9LqPxn/iMaWD5Te4LPzfMd3lMjVxXinwmfOP1Jjm3MhVsPE2hTXx8Spa3qB6ppRPyU7ndCUrKupabMaY52mclieZMOWtDQGjYJQ5xcSSm9oBoVLkyknz1DznAYBhcSwdwAP1uZhFW1rnuLGGwH8p1SUjWtDnDX0W5ZARYgEcuELrphZK3WholLlJ8qkKEFwJijIeluYDhnl4iHOH1bnHhvPclFfTNaOI3xWV0CxQ09dKa/ouwlt3Pln3Gx8Iu1kXEhI6aqpSSZJQfBbPWLMmVlZJoJPD035Ani3RVufzQtog2KMzOV2tzSyCFq2OjejUmjQBFu9vSmH1m/QdBFKepfMdduiuU9KyEab9VdRXVlECEQIVZjmFyp0ttuXtEAkFQNvLkfhFinnfG4ZT+FSraSKaM523P03SqVs403JfP3tsVNkVJERuYFNFO4aLUYLjThkS42bgEWHGFlRTNsXc1oqHEH3azkrXEcVUs8sqGUZX43HLuMVooCAHA6pjUVbS4xkXCytbM2GVlNipuD3QzjGYEFZ6qdkcHN3BumBQVQmy0mDcwv3cx5wiljMby08lr6eYTRNkHMKREamSx117qXvmf9EOMJ3f4fdKsT/T4/ZZbVn/AGnT/wCp/tPF3EP/ADu8PUKpQ/Pb4+ie8ZpaBECEjdaNIJeIuRltqr+JFj5kX8Y0eHOLoBflokFe3LMfqrrVBViUKx2NkVFdu5dr4RXxNhdkA3up8OdlzkrBYrXNPnTJz+s7Fu6+4dwGXhDONgYwNHJL5Hl7i4804NVWD9jR9qw9OcdruUZL55n8whDiM2eXKNgnVBFkjzHcqy0/wj5TRTFAu6DbTvXfbvFxEVFLw5QeR0UtXFxIiOmqQitY3G8RpVnV+h9FMT+U0cmdxZbN95cm9ojLVMXDlLVpaeTiRhyQuO/SZ/4r/wARjTQ/Lb3BZ6X5ju8piaCYDKrcKeXMGfbMVYb0OyuY+IhTWTuhqQ5vQJlSQtlpy13VL3HsHmUk5pM0WI3Hgw4EdIawzNlZmalssTonZXK1w/SYign0cy5VgDKP2SGBK91rn/8AYgfTDjNlb4qZlQeC6M+CzkveO+LZVULZa15xasReCyUA8bn4+yKGGttET9Sr2IG8gH0Ct9S9IC9RNPrAKo6Brk+4RBirzZrVNhjRdzk1ISpuiBCgY/RidTTpbbmlsPG2R8DY+ESwvLJGuHVRzNDmFp6L83xrFmFsNY88zGo3O9qSWT3km8UKFuUPA/cVdrXZiw//AJC6appYauZWAIMlwQcwQSu8R5iRIhuOoXuHgGWx6I1g6GGkbtpIJkMd3GWTwP8Al5HwgoqzijK74vVFZScI5m7eipNFMfeiqFmrcqcnXgy/qN4ixUwCZmU+Cr085ifmChYzPEyonOuatMZh3FiREkTS1gB6LiVwc8kdVq6Kds4BOH2qgL7EPwik9t61vd+VcabUh71ipbWIO+xv5QwIuFQC3Y1qVIy7KT5N/NC33XH1KYe8pOgX3+tWq/upPk380HuuLqV77yk6BQsZ1hz6mQ8h5coK4sSA1xYg5XPMRJFh8cbw8E6KOWufI0tIGqyElyrAjeCD5ReIuLKmDYpyaA/PVddVEH0pmwjEfVBOQPgt+4Rn6zsxsj+idUnakfJ9VuYXpgiBCIEIgQqzF8XEkqioZs577EsZXA3lj9VRziaKLPck2A5qCabJYAXJ2CXWlUky6jaKhO1UOVBuFY+sAeOYv4w+on5o7XvbRZDFoMs2a1swv481XJMi2k5bZS6epKkERG9gcLFSRTOjNwrSlrQd8VnxW2TSCqDt1yrXuDHUYsoql4cFq9BajakMp+o58jn+sK8SZaUHqE/wGUupy08itJC9PEsdde6l75n/AEQ4wnd/h90qxP8AT4/ZZbVn/adP/qf7TxdxD/zu8PUKpQ/Pb4+ie8ZpaBECEhtY+ICfiE0qbqlkB+4M/wD7XjS0MZZAL89Vnq14fMbdy9YQ5k4XVTN3bTEkr+W7N7CIJQH1DG9ASvYyWwOPUgLLiLiqJiUutNpaKi0qBVUKPTO4Cw+rCp2FhxJLv4TJuJFoADV1Otp/8Mn75/ljn3U3938Lr3mf2pcz3DMxA2QSSBvsCd1+NobAWFilhNzomnqZr7y58gn1WDj8wsfcPOEuKx9pr/BNsMfo5vilvjv0mf8Aiv8AxGG8Py29wSyX5ju8ptaoPoDfjN/CsI8T+d4Jxh3yvFWWnWjQrachQO2S5lnnzU9D77RDR1Jhfrsd1LV04lZpuNkh5iFSQQQQbEHeCOcaUG+oWeIsiXvHfAUBbfW1SFaqVMt6LyVF+qEg+wr5wuw194y3oVfxBtng9QpWpzEVSfNkMbGYoZepS9x32N/ymOMUjJYHjl913hsgDi0803IRpyiBCqNLMRFPRzphNiEIXqzZKPMxPTRmSVrVDUSBkZcvzwoubDfGqWaWz1n0vZTKWWd6UqKfylhC/D3Zmvd1cVerm5S1vRoXrVD9PP4Te9Y8xP5PijDvneCcdZSpNltLmKGRhYg8QYQtcWkOG6duaHCxSA0twFqKpaUblTmjc1O7xG490aemnE0Ydz5rO1EJiflVLFhQLb0MnawCcfs1Ab2IPjC57rVre78q+0XpD3rFyQNobXq3F7cuMMDe2ioi19U3Zeq2kYBhNnEEXGacfywiOKSg2sE5GHREXuV6/qqpf7yf5p/LB70l6BHu2PqUf1VUv95P80/lg96S9Aj3bH1K9StVtKrA9pONiDYlM7fljw4pKRawXow6MHcraUVIkmWstBZVFgP/AHjC97i45irzWhosF3jldIgQiBCIEKixvBHmLOMpws2aFQOb+gg3gW5naPj0izDM1pbmGg18VVngc8OynU6dwXOo0WWbTSpMxyXlLsrMAtuyzHEWt5RIysdHIXtGh5KvPhzJ4msedRzWPx/RpqUBjMVlY2HA+UNqWsE5tayzWIYY6laHZrg+aqFMXEnIXoNaPLIXQ1EeZV3nK2Or1rid+X4woxQfD4rTf/OnSTw+62MKVpkr9dh+if6v/bhzhP6/D7pTin6fH7LJ6vKhJeIyHdlRRt3ZiABeWwFyepi7XNLoHADp6qnRuDZmk/X0TkqNKKNBdqmV4MGPktzCBtLM7ZpTw1MQ3cFh9LNZasjSqQHPIzSLWH+Qb79TDGmw0g5pfJL6jEARlj80ucPopk+asuWpZ3NgB7zyHG8Nnvaxpc7YJYxjnuyjdbLWNSLSU9HRqfVVnf8AzM1hfz2ooULzK98p7lerWiNjIx3rNaMYI1bUCQrBbgksRewUcu+w8Yt1E4hZnKqwQmV+ULaf1Sv/AIlf3D+sL/erf2q97sP7kf1Sv/iV/cP6we9W/tR7sP7lk9L9GmoJiS2cPtLtAgW42tF6lqRO0kCyp1FOYXAE3VrqmqtivC/3iMviPS+BiDEm3hv0Kmw91pbdQs1jv0mf+K/8Ri5D8tvcFVl+Y7vKbWqD6A34zfwrCPE/neCcYd8rxW3hcr6TmtnAuxqBUILJO9a3Bxv8xn4GH2Gz52ZDuPRJMQhyvzjY+qwsveO+GRS8J4ae4AauiGwLzZY205nL0lHePaBGdo5+FLrsU/q4OLFpuEk6SpeTMV0JV0NweIIjQuaHtsdikTXFpuN04NG9ZFPOULUHsZnEm+w3UHh3GEM+HSMN2aj+U6hr2OFn6FXVdpnRSl2jUI3RDtk+C/GIGUczjbL5qd1XC0XzJTabaXvXuAAUkqbqvEn7TdfdDukpBAL7lJ6qqMx+ilas9HjUVQmsPmpJDE8CwzUdc8/DrHGIVAjjyjcrqhg4j8x2Cna5fpcr8EfxtEeFfKPf9lJiXzB3fdRtUP08/hN71jrE/k+K4w753gnTGfT1ZPWTgQqaRmUfOSbuvUfWXxGfeBF6gn4ctjsdFTrYeJHcbhIyNGkCbOrigFRhM+SfrzHW/IlVsfA2hJXycOpa7oB6pxRMz07m9SUq6ymaVMaW42WQlSDwIhy1wcA4bJQ5pabFMjQLT9JctaeqOyFySZmRbgHtnlwMKaygLnZ4/JNKStDRkk81vf6SUlr/ACmTb8Rf1hZ7NLe2U+SYe0RfuCyWP6z5UtwtMvbAH0mN1XuXie/dF6HDHOF3mypzYi1pswXU7RrWDLq5qyexmK7crMo6k5WHhEdRh7oml2YWUkFc2V2W2q2kL1eRAhECEQIRAhECEQIWJ1jdlsoSx7UZBRmLHnyhthheCRbsrO462JwBJ7Q5fRYWTMvDlZdzbLsxgUYXMtHq7AW71ap83NfmwHkP/MJMVd2mhar/AOfjIY93UhbOFS0KWWuKjmzGpykt3VVe5VSQLld9hluhvhb2tDrnolWJNc4tsOqWDSmG9SO8GHNwlViulPRTJhskt3PJVJ9wjlz2t3K9DHO2C02D6vayeRtJ2K833+C7/dFSXEIWbG5+itR0Mr9xbvTT0W0Uk0K+gNqYR6Uxt56D7I6QlqKp85126JvBTMhGm/VYzWXo9VVNYHlSWdFlqoIta92J3nrDCgqIo4rONjdUa6CSSS7RpZdNWGjNRT1TzJ8ooOyKqTbeWU8DyBjzEKmOSMNYb6r2hp3skLnC2iZ0J01RAhL/AFqYBOqTIaRLLldoNa2V7W3+MNMOnZHmDzZLq+B8mUtF1mtD9Fq2RWyJryGVVb0jdcgwIPHkYt1VVC+FzQ5VaanlZK1xaoOL6G1rz5rLTsVaY5BuuYLEjjEkVZCGAF3IKOSkmLyQ3mmPq0wybTUZlzkKN2rGxtuIXl3GFNfK2SW7TcWTOhjdHHZw5rWRSVxUOm+EGqopktRdxZk+8vLvFx4xZpJuFKHHZV6qLiRFo3SgTQiuuP8Al381/WHprYP3JL7HN+1PqSLKB0EZo7rQjZYXTXV8tSxnU5CTTmynJXPP/K3vhlSV5jGR+o9EvqqESHMzdK7EsCqKc2myXXrYlfBhkYcRzxyfCUqfDIz4gocmmdzZUZjyAJPsiQuA1JUYaToAtho3q6qJ7BpwMmXxv65HReHjFGfEY2CzNT/Cuw0D3m7tAm/heHS6eUsqUoVF4c+pPEwhkkdI7M7dOo42sblal9rQ0eqamplvJlM6iUFJFsjtMbZnkRDTD6iOOMh5tqltdBJI8FovouGrXRupp6wzJ0pkXs2FzbeSOR6R1X1MUkVmm5uuaKnkZJdw5JpwmTdfGFxYwISPxrQSrWomiVJZpe2dggjNSbjeeUaOKuiLBmdqkEtHKHnKNEw9WWFzaakZJyFGM0mxtuKqL5dxhViErZJQWm+iZ0Mbo47OFtVx060HWs+elEJPAzv6swDnyPWOqOtMPZdt6LmqoxL2m7+qUmJ4JUU5tOlOnUj0T3MMjDyOeOQdkpM+F7PiCgKhOQBMSXUdloMF0Lq6kjZlFF+3MBUe3M+EVpayKMam/crMVJLJsLd6b+ieisqhl2X0pjevMO89ByHSENTVPndrt0TqnpmwjTfqpVHiQ+UzKZzZwBMS/wBZG32+61x3WiN0fYDx3eKka/tFpVrESkRAhECEQIRAhECFndPZDPRTNgA7NmP3V329/hFygeGzC6X4pGX05t3pUUrxo1i5Gqdwj1VuaiVEywgU8bblNjQeiMqjl3Fmf0z+bd7LRmq6TPMbctFt8Nh4VO0ddfNX0VFfRAhfCo5QIQBAhfYEIgQiBCIEIgQiBCIEIgQiBCIEIgQiBCIEIgQiBCIEL4FECF9gQiBCIEIgQiBCIEIgQiBCIEL4RAheVlKNwA7gI9uV5YL3Hi9RAhZHWFhcxpSVVOSJ9MdpSPrKfWHXnbv5xco5Ghxjfs5Vaphy527hS9DdLJdfLyss5R6cv4rzX3RxU0zoXfRdU9Q2UfVaOKysIgQiBCIEKox/SSnowDOexO5QLse4cupiaGnfL8IUM07Ih2isHpDrE7eW0qTLKq4ILN6xB3gAZC+6GtNh+Rwc87JLWYkXtLGC1+axsp4aJG5qnJU5ZwKsY9VbaM4T8rqFUi6L6T9w4eO6K1XPwoyefJXsOpTNMG8hqU4AIzK26+wIXCtrEkoXmMFUcT8OcdxxukdlaLlRTTMhbnebBVVJpXTTHCB7E5DaBAPjFl9BMwXIVKLFqWR2UO81KxPHZNO6pNYgsLjIkWvbOI4qWSVpcwbKaoroadwbIbErriOKS5Cq0w2DGwIF7k58I5igfKSG8lJUVUcDQ550OijYlpFIkPsTGIawOQJyMSRUksrczRooajEYIH5HnXddMKxyTUlhKJJUXNwRvjmamkhALxuuqauhqSRGdl8xXHpNOwWaxBIuLAnLdBDSyTC7Aipr4adwbIdSvuGY7IqDaW9232NwfC++CWlliF3BFPXwTm0btV0w3FZc8uJZJKGzXFt9/wBDHMsD4gC7mu6erjnLgw7bqTV1Cy0Z3NlUXJ7ojYwvcGjcqaWRsbC92wUHCsdk1DFZTEkC5uCMommpZIRd4Vamr4aglsZ1CKnHpMucJLNZzbgbeluzgZSyOj4gGiJK+COXhOOv5XasxSXKmS5bkhphsuV7km3hvjmOB72lzdgpJaqOJ7WOOrtlCrdKKeU7S3YhlNj6JMSx0Mz2hzRoVWmxSnieWOOo+i8/0rptjtNptna2fVO+1/dHvsE2bLbXdee9abJnvpe2y5f0ypftt+6Y693T9Fx75pev8K/lOGAYbiLjxikRY2KaNcHAELxVVCy1LuwVRvJj1jHPOVo1XMkjY2lzzYBU0nS6lZtnbI6kEDz4Rbdh84F7JezF6Vzsubz2U/FcYlU4UzCQG3WF93dEMNO+YkM5KzU1kVOAZDuvVTikpJPblvmyAbjP1t0eMge6ThgarqSqiZFxiez+VHrtIJElUZ2IEwbS5E3GXlvjuOklkJDRsopsQghDXPPxahfMN0ikT37OWxLWJzBG6PZaOWJuZw0XlPiME78jDqpGKYtLpwpmEjaNhYX3RHDA+W+TkpamripwDId16xLEpchNuYSFvbIX3x5FC+V2Vu69qKmOBmd+yiV2kkiSVDsRtKGGROR3RLHRyyXyjbRQTYlBDbOdxfwXvC8ek1DFZTEkC5uCMo8mpZIRd4XVNXw1Di2M6rnX6S08mYZbsQwtewJ35x7HRSyNzNGi5mxOnheWPOoU+vrkkyzMc2UWuRnvNh74hjidI7I3dWZ52QxmR+y5zMUlrI7ck9nYG9s7HIZeMdCB5k4Y3XLqqNsPGJ7O/mqv+mVL9tv3TFj3dP0VL3zSdf4UpdI5BEs7R+dNkyOZBt4ZxGaOXtabbqYYlAQ03+LbzspOK4tLpwGmkgMbCwvEcMD5iQxTVNXFTgGQ7qcREKspP6c6NTKCeKykLKhN/R/+JjvH3D5cIdUtQ2dnDk39UmqYHQP4ke3otDq00lqq2bP7bZMtVW1hazHKw6EAk9e+K1bTxxNbl3VujnfKTfZb+FyvIgQvLuFBJNgBcnkBABdBNl+eNIsWarqps4nItZQeCjJR5e0mNPTxCKMNWYqZTI8uUeU0Tqk4KVLa8eqAiym0FE851ly1LM24D48o4e9rG5nbIjjdI4NYLkpx6M4ItJJCCxc5u3M/oIzlTUGZ9+XJa+ipG00eUb81bxWVxECFjNM/nKumkt+zJBPW7WPsHthtQdmGR43/ANLPYt/kqYonfD+SpWmuGShSMyoqshXZIAG8gWy6H2RHQTPM4BN73U+L00QpS4AAi1vOyocQkGpmUaMbF5Fr9RtWJ8hF2J4hbK4cnfhK54zUvga46lv5Uesr2amSRM/aSZwWx+zY28t3lEkcQEpkbs5qilnc6nbC/wCJjreCs9IGYYlLKSxNbs8kO5sm92/witSgGkOY2F9/JXa4uGINLW5jbbroVpNH3mNt9pTLIta1rele993LLzihUhgtlfmTahdI7NniDNtuazums1UradnF1CgkWvkGN8uMXsPaXU7w3f8A0lWLuayrjc7YAeq507LUYhKmU0soiW222dkG177uYyjpwMNM5spuTtzXDC2orWPp22aNza396KdoD+0q/vj3vEOJfDH3fhWcE+ObvH3UjWBWbFOJYOcxgPBcz7dmI8MjzS5ugUuOTZIAwfqP8D+hVFFNlSK+R2TqyPLVG2SD6VtnPxCnxMWpGvlpn5xYgk/f8qjE+KCtj4ZuCADbrt+F40kw8z8QmIvrdmGXqVUG0dUsoipg47X+65r6cz1zmN3y3HgFxTFDPm0O166TArdbMtj4j2gx2YBEyW2xFx5KIVRnkp83xAgHzC6z3cYlP2JInH7JtyGeccNDTStzOy/VSPLxiEmRmY9PJa3B5XaSz21Oko7WS2BG7fuhZO7I7sPJ+qe0reJH/ljDddtPNZ/RCmRqmrDIpAc2BANvSO7lF2ue4RR2PL7JVhcTHVEwIB1+5W1AtlChaMCyx+sFyTTy72VmN/Cw+J84a4YAM7uYCz+OOJMcfIlTtJ8JkijeyKuwt1IABBHXru8YhpJ5DOLndWsRpIRSOs0Cw0WaryZtJQhic3Zb8bXA90MY7MnlI6XSeYmWlpw7qR/Nlzq57SKeoophzVlZDzG0L279/nHrGtklZO3ne/kuJXuhgkpJORBHn/SpmkJI/wCH2XbOyLKfrG6ZeO6IqW3+a5t/Sp64kezWFzYaddtFocBmTWmHtKRJICkhha5Nxll0v5RQqQwM7Mmb6JtROldJ24QzTf7Ks1kH0JH3j7hFnCvid3Knj/wx95VbpPidRMkBZtP2a7Q9K53xYo4IWSXY+5VPEaqokhDZI8ovujGWIqKQqgmHsUsh3NluggAMUlzbU6oqyRPDlbmOUadVqMCmzCXMymSQAMiLZ84W1LWWAY/MnVE+QkmSIMWL2pc9Kya7KHYjswSL5G5t4WEN7PjdGxo0G6z1452zSvIudvO/4V3W1na4PtcQEU96uB7rHxinHHw663efMJjNNxcKvzFh5ELQaPSw1HJDAEGWuRFxFGpJE7iOpTWhaHUrARfQLOzKZP8Ai6psLs7Pq2FvUPCL4e72Em+t/ulDome9A2wtbbwRpuOznUvZoMjcKBYE7QNsuZgw/txyZj/bIxgcOWLINuXiq3S7EZ81EE6R2QDGxuczaLFDDExxyOuqmKVM8rGiWPLqmTGfWvXibLDKVYAqRYg5gg8xHoJBuF4QCLFQMDwOTSKySV2QzlznfM5WHQW3RJLM+UguUcULYhZqsoiUqIEKv0gpXm0s6XLIDuhVSd1yOMSQuDZA52yjlaXMLRukPiWi9XTZzZDhftKNpfNbgeMaKOpif8Lln5aWRm4VbLmROqjmrR6N6O1FW3zaEJxmNko7jxPQRBNVRxDtHXopIqKSY9kadU3tG9HJVGll9Jz6zneeg5DpCKoqnzHXbon9JRR04036q5isriIEIgQqXSXA/lKqVbYmIbq3wPkIt0lVwSbi4O6XYhQ+0tBabOGxVTUYHW1GylRNTs1Nzs7zbwGcWm1VNDd0TTf6qi+hraizJ3jKOisanA2+VU8xNkS5KbNr55X3eYiBlSOC9jt3G6tyULvaYpGfC0W9VX6R6KvOqBNlFQDbaBJGY4jLlE1LXNjiyPVWvwp80/Ejt9V2xnBKhqpaiQyKVSw2udiDlYjcY5gqYRCYpAdSpKuiqHVInhIFhbXx+n1VlgsurDN8pdGW3o7IAz65CK9QacgcIEd6t0jasOPHII5W/wCKJjeCPOqpM5dnYl22gd+TXyFolp6lscLmHc/hQVlDJNUxyi1ha/mtAqAbgBFG9901AA2WNosCrZDzDJeUodrm+e4m29esNpKqmla0PB0/vVZ+KhroHOMTgLn+8l3qcAqKibIaoZGVPXAy2sycgAOFhEbKuKJjxEDc7KSTD6iokjM5BA3+uv8Axe8c0SVlU0yrLdWve5GXt4x5T17gTxTcLqswhrmg04DSCpcnCJny75S2zs7ABAJvfZseG68RuqGez8Ib3+6nbSSe2cc2ta3jZV9Too/y1Z8sqJfaK5BJvkQWtl4+MTsrm+zmN29iFVkwp/tgmZbLcH+dV9qsDqlq5k+Q0tdrdtZ5ZcLdI8ZVQGFscgOiJKGrbUumhIF+v/FeYJLqQG+UsjG42dkWy43yEU6gwkjhC3emVI2pAPHIJ5WULR7BpkidPmOVtMa62Oe8nPLrEtTUNljY1vJV6Gjkglke7Zx081IkUlQKtpjTAZBGSf8Ajhnxjh0kJgDQO11UrIqgVReXdjovukeCiqlBb7LKbq3I9eh/SPKWpMD78juva+iFVHlvYjYqkn4JXTkEmbOTsxa5G8gbr5ZxdbU0sbs7Gm6Wvoq6ZoileMv8qdiujxZaZJVgslrnaOZGXTfkYghqwC9z93BWanDi5sTItmHmuel2jbVLI8sqGAs21lccPjHVDWNhBa7Zc4phrqktdHvsbrnjGAT3FKZZQNIUZk5XGza2WeYjqCriaZM97OXFVh87xEYyLsH86fhT8JlVomAz3ltLsbhQL34fVEQTOpiz/GDdWqZlcJP8zgW/T/i56W4NMqRLEsqNhiTtEjfbdlHVFUshLs3NcYpRSVIaGcjzXbSjCnqJAloVBDA55DKOKOdsMmZykxGlfUQhjN781WYpo/UNMkTJTIGlS1XM8V6WzEWYauIMc14NiSqdTh9Q6SOSMi7QBr1HgpApK9pc1JkyUdpCq2ysTle4XleI+JShzS0HQ/3mpRFXuY9sjgbiw8fDovuE6JSUkqs6WrzM7tc8Twgmr5HPJYbBe0uEwtiAlaC7mVCp9GZ60k6n2kO2ylDc8CCb5ZZARM6tiMzZbHQaqszDJ200kFxqQR5rvh1BiEoInaSuzWwtYX2R12eUcSy0jyXWNz/eqlgp8QiDWZhlFvLyUp8FmHEBU3XYC2tc39W263OIhUs9l4XP/amNFIa4VH6beO1l90gwaZPnyJiFbS2u1znvByy6QU1Q2KN7TzXtdRyTzRvbs06+a+aX4NMqkRZZUFWJO0SOHdBQ1LIHEu5oxSikqmNDOR5rQRRTRECEQIRAhECEQIQYEKnqdF6SZNE1pEsvztke8bie+J21MrW5Q7RQup4nOzFqtpaBQAAABuAyEQk33UoFtl6jxeogQiBCIEIgQiBCIEIgQiBCIEIgQiBCIEIgQiBCIEIgQiBCIEIgQiBCIEIgQiBCIEIgQiBCIEIgQiBCIEIgQiBCIEIgQiBCIEL/2Q==";
+document.getElementById('loginLogo').src = LOGO_B64;
+document.getElementById('topLogo').src = LOGO_B64;
+
+/* ============================================================================
+   LOGIN SCREEN
+============================================================================ */
+document.getElementById('loginBtn').addEventListener('click', enterDashboard);
+document.getElementById('loginName').addEventListener('keydown', e=>{ if(e.key==='Enter') enterDashboard(); });
+
+function enterDashboard(){
+  const btn = document.getElementById('loginBtn');
+  const txt = document.getElementById('loginBtnText');
+  const spin = document.getElementById('loginSpinner');
+  const arrow = document.getElementById('loginBtnArrow');
+  const name = document.getElementById('loginName').value.trim();
+  btn.style.pointerEvents='none';
+  txt.textContent = 'Signing in';
+  spin.classList.add('on');
+  arrow.style.display='none';
+  setTimeout(()=>{
+    document.getElementById('loginScreen').classList.add('leaving');
+    setTimeout(()=>{
+      document.getElementById('loginScreen').style.display='none';
+      const app = document.getElementById('app');
+      app.classList.add('show');
+      if(name){
+        document.querySelector('.topbar-titles p').textContent = 'WIP Overview & Delivery Performance · Welcome, '+name;
+      }
+    }, 650);
+  }, 550);
+}
+
+/* ============================================================================
+   NAV / SIDEBAR
+============================================================================ */
+const ICONS = {
+  summary:'<path d="M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6V11h-6v9zm0-16v5h6V4h-6z" fill="currentColor"/>',
+  edp:'<path d="M4 4h16v4H4V4zm0 6h16v10H4V10zm4 3v4h8v-4H8z" fill="currentColor"/>',
+  waters:'<path d="M12 2C8 8 5 11.5 5 15a7 7 0 0014 0c0-3.5-3-7-7-13z" fill="currentColor"/>',
+  sn:'<path d="M17 2l-1.6 4.6L11 8l4.4 1.6L17 14l1.6-4.4L23 8l-4.4-1.4L17 2zM7 10L5.6 14 1 15.6 5.6 17 7 21l1.4-4L13 15.6 8.4 14 7 10z" fill="currentColor"/>',
+  trends:'<path d="M3 17l6-6 4 4 8-8v4h2V4h-7v2h4l-7 7-4-4-7 7z" fill="currentColor"/>',
+  queries:'<path d="M12 2a10 10 0 100 20 10 10 0 000-20zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z" fill="currentColor"/>',
+  reports:'<path d="M6 2h9l5 5v15H6V2zm8 1.5V8h4.5L14 3.5zM8 12h8v2H8v-2zm0 4h8v2H8v-2zm0-8h4v2H8V8z" fill="currentColor"/>',
+  settings:'<path d="M19.4 13a7.7 7.7 0 000-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 00-1.7-1L15 3h-4l-.3 2.4a7.6 7.6 0 00-1.7 1l-2.4-1-2 3.4L6.6 11a7.7 7.7 0 000 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 001.7 1L11 21h4l.3-2.4a7.6 7.6 0 001.7-1l2.4 1 2-3.4L19.4 13zM13 16a4 4 0 110-8 4 4 0 010 8z" fill="currentColor"/>'
+};
+const NAV = [
+  {id:'summary', label:'Summary'},
+  {id:'edp', label:'EDP'},
+  {id:'waters', label:'Waters'},
+  {id:'sn', label:'SN'},
+  {id:'trends', label:'Trends'},
+  {id:'queries', label:'Queries'},
+  {id:'reports', label:'Reports'},
+  {id:'settings', label:'Settings'},
+];
+const sidebar = document.getElementById('sidebar');
+NAV.forEach(n=>{
+  const el = document.createElement('div');
+  el.className='nav-item'+(n.id==='summary'?' active':'');
+  el.dataset.page=n.id;
+  el.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[n.id]}</svg><span>${n.label}</span>`;
+  el.addEventListener('click', ()=>goPage(n.id));
+  sidebar.appendChild(el);
+});
+function goPage(id){
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active', x.dataset.page===id));
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  renderPage(id);
+}
+
+/* ============================================================================
+   DATA MODEL
+============================================================================ */
+let RAW = { EDP:[], Waters:[], SN:[] };
+let LOADED = false;
+let charts = {};
+
+const SHEET_MAP = { EDP:'EDP', Waters:'WATERS', SN:'SN' };
+
+function headerIndexMap(headerRow){
+  const map = {};
+  headerRow.forEach((h,i)=>{
+    if(h===null || h===undefined) return;
+    const key = h.toString().trim();
+    if(key.length===0) return;
+    if(!(key in map)) map[key]=i; // keep first occurrence
+  });
+  return map;
+}
+
+function cellStr(v){
+  if(v===null || v===undefined) return '';
+  return v.toString().replace(/\u00a0/g,'').trim();
+}
+
+function toDate(v){
+  if(v instanceof Date && !isNaN(v)) return v;
+  return null;
+}
+
+function classifyDue(rawDue){
+  const d = cellStr(rawDue).toUpperCase();
+  if(d==='TODAY') return 'today';
+  if(d==='TOMORROW') return 'tomorrow';
+  if(d==='LATER') return 'later';
+  if(d==='PASSED' || d==='OVERDUE') return 'overdue';
+  if(d==='HOLD' || d==='HOLD OFF') return 'hold';
+  return 'other';
+}
+
+function classifyPriority(rawP){
+  const p = cellStr(rawP).toUpperCase();
+  if(!p) return 'Low';
+  if(p.indexOf('URGENT')>=0) return 'High';
+  return 'Medium';
+}
+
+function parseSheet(dept, aoa){
+  if(!aoa || aoa.length<2) return [];
+  const idx = headerIndexMap(aoa[0]);
+  const get = (row,name)=> (name in idx) ? row[idx[name]] : undefined;
+  const rows = [];
+  for(let r=1;r<aoa.length;r++){
+    const row = aoa[r];
+    if(!row) continue;
+    const saleOrder = get(row,'Sale Order');
+    const serviceOrder = get(row,'Service Order');
+    if((saleOrder===undefined||saleOrder===null||saleOrder==='') && (serviceOrder===undefined||serviceOrder===null||serviceOrder==='')) continue;
+
+    const statusHigh = cellStr(get(row,'STATUS'));
+    const statusRaw = cellStr(get(row,'Status'));
+    const dueRaw = get(row,'Due');
+    const dueCat = classifyDue(dueRaw);
+    const priority = classifyPriority(get(row,'Priority'));
+    const isDelivered = statusHigh==='Delivered';
+    const isQuery = statusHigh==='Query' || statusHigh==='Query Ans';
+    const completionDate = toDate(get(row,'Completion Date'));
+    const receivedDate = toDate(get(row,'Received Date'));
+
+    rows.push({
+      dept,
+      saleOrder: saleOrder!==undefined?saleOrder:'',
+      serviceOrder: serviceOrder!==undefined?serviceOrder:'',
+      jobType: cellStr(get(row,'Job Type')),
+      description: cellStr(get(row,'Description')),
+      receivedDate,
+      completionDate,
+      operator: cellStr(get(row,'Operator')) || cellStr(get(row,'BC CSR')),
+      comments: cellStr(get(row,'Comments')),
+      statusRaw: statusRaw || statusHigh,
+      statusHigh: statusHigh || 'WIP',
+      dueRaw: cellStr(dueRaw),
+      dueCat,
+      priority,
+      isDelivered,
+      isQuery,
+      isOpen: !isDelivered
+    });
+  }
+  return rows;
+}
+
+/* ============================================================================
+   FILE LOADING
+============================================================================ */
+const fileInput = document.getElementById('fileInput');
+document.getElementById('loadBtn').addEventListener('click', ()=>fileInput.click());
+fileInput.addEventListener('change', e=>{ if(e.target.files[0]) loadWorkbook(e.target.files[0]); });
+
+const dz = document.getElementById('dropzone');
+dz.addEventListener('dragover', e=>{ e.preventDefault(); dz.classList.add('drag'); });
+dz.addEventListener('dragleave', ()=> dz.classList.remove('drag'));
+dz.addEventListener('drop', e=>{
+  e.preventDefault(); dz.classList.remove('drag');
+  if(e.dataTransfer.files[0]) loadWorkbook(e.dataTransfer.files[0]);
+});
+dz.addEventListener('click', ()=>fileInput.click());
+
+function sheetToAOA(ws){
+  // Some tracker sheets report a phantom used-range spanning the whole worksheet
+  // (e.g. 1M+ rows) even though real data ends after a few hundred rows.
+  // Cap the read range so parsing stays fast in the browser.
+  if(!ws || !ws['!ref']) return [];
+  const range = XLSX.utils.decode_range(ws['!ref']);
+  range.e.c = Math.min(range.e.c, 40);
+  range.e.r = Math.min(range.e.r, range.s.r + 20000);
+  return XLSX.utils.sheet_to_json(ws, {header:1, raw:true, range});
+}
+
+function loadWorkbook(file){
+  const reader = new FileReader();
+  reader.onload = evt=>{
+    try{
+      const data = new Uint8Array(evt.target.result);
+      const wb = XLSX.read(data, {type:'array', cellDates:true});
+      RAW.EDP = parseSheet('EDP', sheetToAOA(wb.Sheets['EDP']));
+      RAW.Waters = parseSheet('Waters', sheetToAOA(wb.Sheets['WATERS']));
+      RAW.SN = parseSheet('SN', sheetToAOA(wb.Sheets['SN']));
+      LOADED = true;
+      document.getElementById('statusDot').classList.add('live');
+      document.getElementById('statusText').textContent = 'Updated';
+      document.getElementById('pillRefresh').textContent = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+      document.getElementById('footAuto').textContent = '🔄 Reload the tracker file any time to refresh these numbers';
+      document.getElementById('summaryEmpty').style.display='none';
+      document.getElementById('summaryContent').style.display='block';
+      renderAll();
+    }catch(err){
+      alert('Could not read this file. Make sure it is the tracker workbook with EDP / WATERS / SN sheets.\n\n'+err.message);
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+document.getElementById('pillDate').textContent = new Date().toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric'});
+
+/* ============================================================================
+   AGGREGATION
+============================================================================ */
+function allRows(){ return [...RAW.EDP, ...RAW.Waters, ...RAW.SN]; }
+
+function isSameDay(a,b){ return a && b && a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate(); }
+
+function computeSummary(){
+  const rows = allRows();
+  const today = new Date();
+  const open = rows.filter(r=>r.isOpen);
+  const delivered = rows.filter(r=>r.isDelivered);
+  const query = open.filter(r=>r.isQuery);
+
+  const totalWIP = open.length;
+  const totalPlanned = rows.length;
+  const deliveredAllTime = delivered.length;
+  const queryAllTime = rows.filter(r=>r.isQuery).length;
+  const yetToDeliverAllTime = totalPlanned - deliveredAllTime - queryAllTime;
+  const todaysPlan = rows.filter(r=>r.dueCat==='today').length;
+  const deliveredToday = delivered.filter(r=>isSameDay(r.completionDate, today)).length;
+  const yetToDeliver = open.filter(r=>r.dueCat==='today').length;
+  const queryPct = totalWIP>0 ? (query.length/totalWIP*100) : 0;
+
+  const buckets = {
+    later: open.filter(r=>r.dueCat==='later').length,
+    tomorrow: open.filter(r=>r.dueCat==='tomorrow').length,
+    today: open.filter(r=>r.dueCat==='today').length,
+    overdue: open.filter(r=>r.dueCat==='overdue').length,
+    hold: open.filter(r=>r.dueCat==='hold').length,
+    other: open.filter(r=>r.dueCat==='other').length,
+  };
+
+  const dept = {};
+  ['EDP','Waters','SN'].forEach(d=>{
+    const rs = rows.filter(r=>r.dept===d);
+    const del = rs.filter(r=>r.isDelivered).length;
+    const qry = rs.filter(r=>r.isOpen && r.isQuery).length;
+    const pend = rs.filter(r=>r.isOpen && !r.isQuery).length;
+    dept[d] = {delivered:del, query:qry, pending:pend, total:del+qry+pend, openTotal:qry+pend};
+  });
+
+  const priority = {
+    High: open.filter(r=>r.dueCat==='overdue' || r.dueCat==='today').length,
+    Medium: open.filter(r=>r.dueCat==='tomorrow').length,
+    Low: open.filter(r=>r.dueCat==='later' || r.dueCat==='hold' || r.dueCat==='other').length,
+  };
+
+  const totalQueries = rows.filter(r=>r.isQuery).length;
+  const openQueries = rows.filter(r=>r.statusHigh==='Query').length;
+  const answeredQueries = rows.filter(r=>r.statusHigh==='Query Ans').length;
+
+  return {rows, open, delivered, query, totalWIP, totalPlanned, deliveredAllTime, queryAllTime, yetToDeliverAllTime, todaysPlan, deliveredToday, yetToDeliver, queryPct, buckets, dept, priority, totalQueries, openQueries, answeredQueries};
+}
+
+/* ============================================================================
+   RENDER: SUMMARY
+============================================================================ */
+function fmt(n){ return n.toLocaleString(); }
+function animateCount(el, target, opts){
+  if(!el) return;
+  opts = opts || {};
+  const duration = opts.duration || 900;
+  const decimals = opts.decimals || 0;
+  const suffix = opts.suffix || '';
+  const startTime = performance.now();
+  function tick(now){
+    const p = Math.min(1, (now-startTime)/duration);
+    const eased = 1 - Math.pow(1-p, 3);
+    const val = target*eased;
+    el.textContent = (decimals ? val.toFixed(decimals) : Math.round(val).toLocaleString()) + suffix;
+    if(p<1) requestAnimationFrame(tick);
+    else el.textContent = (decimals ? target.toFixed(decimals) : target.toLocaleString()) + suffix;
+  }
+  requestAnimationFrame(tick);
+}
+
+function renderSummary(){
+  const s = computeSummary();
+
+  document.getElementById('kpiRow').innerHTML = `
+    ${kpiCard('📋','var(--blue)','var(--blue-pale)','TOTAL JOBS', fmt(s.totalPlanned), 'Jobs', 'All jobs, all-time', 'drillTotalPlanned()')}
+    ${kpiCard('🎯','var(--purple)','var(--purple-pale)','TOTAL WIP', fmt(s.totalWIP), 'Jobs', 'Overall open jobs', 'drillTotalWIP()')}
+    ${kpiCard('✅','var(--green)','var(--green-pale)','DELIVERED', fmt(s.deliveredAllTime), 'Jobs', 'Completed, all-time', 'drillDeliveredAllTime()')}
+    ${kpiCard('⏰','var(--orange)','var(--orange-pale)','YET TO DELIVER', fmt(s.yetToDeliverAllTime), 'Jobs', 'Total − Delivered − Query', 'drillYetToDeliverAllTime()')}
+    ${kpiCard('❓','var(--red)','var(--red-pale)','QUERY JOBS', fmt(s.queryAllTime), 'Jobs', s.totalPlanned>0 ? `${(s.queryAllTime/s.totalPlanned*100).toFixed(0)}% of total jobs` : '0% of total jobs', 'drillQueryPct()')}
+  `;
+
+  const bMax = Math.max(1, s.buckets.later, s.buckets.tomorrow, s.buckets.today, s.buckets.overdue, s.buckets.hold, s.buckets.other);
+  document.getElementById('statusBars').innerHTML = [
+    barRow('Overdue', s.buckets.overdue, bMax, '#FC3E42', "drillDueBucket('overdue','Overdue Jobs')"),
+    barRow('Due Today', s.buckets.today, bMax, '#FA7309', "drillDueBucket('today','Due Today')"),
+    barRow('Due Tomorrow', s.buckets.tomorrow, bMax, '#0054EA', "drillDueBucket('tomorrow','Due Tomorrow')"),
+    barRow('Future Due', s.buckets.later, bMax, '#00377F', "drillDueBucket('later','Future Due Jobs')"),
+    barRow('On Hold', s.buckets.hold, bMax, '#9AA5B8', "drillDueBucket('hold','On Hold')"),
+    s.buckets.other>0 ? barRow('Uncategorised', s.buckets.other, bMax, '#C7D2E4', "drillDueBucket('other','Uncategorised')") : ''
+  ].join('');
+  animateBars(document.getElementById('statusBars'));
+  document.getElementById('statusTotal').textContent = fmt(s.totalWIP)+' Jobs';
+
+  document.getElementById('deptGrid').innerHTML = ['EDP','Waters','SN'].map(d=>{
+    const v = s.dept[d];
+    const denom = Math.max(1,v.total);
+    const stat = (color,val,kind,label)=>`<div class="dept-stat" onclick="drillDept('${d}','${kind}','${label}')" style="cursor:pointer">
+        <div class="dstat-chip" style="background:${color}"></div>
+        <div class="dstat-txt"><span class="cnt" data-target="${val}">0</span> <small>(${Math.round(val/denom*100)}%)</small></div></div>`;
+    return `<div class="dept-col">
+      <h4>${d.toUpperCase()}</h4>
+      ${stat('#22A35D',v.delivered,'delivered','Delivered')}
+      ${stat('#00377F',v.pending,'pending','Pending')}
+      ${stat('#FC3E42',v.query,'query','Query')}
+      <div class="dept-total" onclick="drillDept('${d}','open','Open WIP')" style="cursor:pointer">Total WIP<b><span class="cnt" data-target="${v.openTotal}">0</span></b></div>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('#deptGrid .cnt').forEach(el=>{
+    animateCount(el, parseInt(el.dataset.target,10)||0, {duration:900});
+  });
+
+  const deliveredTotal = s.delivered.length, openTotal = s.open.length, dTotal = deliveredTotal+openTotal;
+  const dPct = dTotal>0 ? Math.round(deliveredTotal/dTotal*100) : 0;
+  animateCount(document.getElementById('deliveryPct'), dPct, {duration:1100, suffix:'%'});
+  animateCount(document.getElementById('dsDelivered'), deliveredTotal, {duration:900});
+  animateCount(document.getElementById('dsOpen'), openTotal, {duration:900});
+  animateCount(document.getElementById('dsTotal'), dTotal, {duration:900});
+  const stripe = document.getElementById('deliveryStripe');
+  if(dPct>=70){ stripe.innerHTML='<span>✓ On Track</span><span>Target 70%+</span>'; stripe.style.background='var(--green-pale)'; stripe.style.color='#166534';}
+  else { stripe.innerHTML='<span>⚠ Behind Target</span><span>Target 70%+</span>'; stripe.style.background='var(--red-pale)'; stripe.style.color='#991B1B'; }
+  drawDonut('deliveryDonut', [deliveredTotal, openTotal], ['#00377F','#FA7309']);
+
+  const targetFillEl = document.getElementById('targetFill');
+  const targetCaptionEl = document.getElementById('targetCaption');
+  requestAnimationFrame(()=>{ requestAnimationFrame(()=>{ targetFillEl.style.width = Math.min(100,dPct)+'%'; }); });
+  if(dTotal>0){
+    if(dPct>=70){
+      targetCaptionEl.innerHTML = `Target met — <b>${dPct}%</b> delivered, <b>${(dPct-70)}pt</b> above the 70% goal`;
+    } else {
+      const neededDelivered = Math.ceil(dTotal*0.7) - deliveredTotal;
+      targetCaptionEl.innerHTML = `<b>${fmt(Math.max(0,neededDelivered))}</b> more deliveries needed to hit the 70% target`;
+    }
+  } else {
+    targetCaptionEl.textContent = 'No jobs loaded yet';
+  }
+
+  animateCount(document.getElementById('queryCountLbl'), s.totalQueries, {duration:1000});
+  document.getElementById('queryPctLbl').textContent = s.queryPct.toFixed(0)+'% Query Rate';
+  animateCount(document.getElementById('qTotal'), s.totalQueries, {duration:900});
+  animateCount(document.getElementById('qOpen'), s.openQueries, {duration:900});
+  animateCount(document.getElementById('qAnswered'), s.answeredQueries, {duration:900});
+  drawDonut('queryDonut', [s.openQueries, s.answeredQueries || 0.0001], ['#FC3E42','#F5C4C4'], true);
+
+  const prTotal = s.priority.High+s.priority.Medium+s.priority.Low;
+  document.getElementById('prTotal').textContent = fmt(prTotal);
+  const prDenom = Math.max(1,prTotal);
+  document.getElementById('prHigh').textContent = `${fmt(s.priority.High)} (${Math.round(s.priority.High/prDenom*100)}%)`;
+  document.getElementById('prMed').textContent = `${fmt(s.priority.Medium)} (${Math.round(s.priority.Medium/prDenom*100)}%)`;
+  document.getElementById('prLow').textContent = `${fmt(s.priority.Low)} (${Math.round(s.priority.Low/prDenom*100)}%)`;
+  drawDonut('priorityDonut', [s.priority.High, s.priority.Medium, s.priority.Low], ['#FC3E42','#FA7309','#22A35D']);
+
+  drawTrend(s);
+
+  const alerts = [];
+  if(s.buckets.overdue>0) alerts.push({ic:'!', color:'#FC3E42', title:`${s.buckets.overdue} Overdue Jobs`, sub:'Require immediate attention', action:'drillOverdue()'});
+  alerts.push({ic:'?', color:'#FA7309', title:`${s.openQueries} Queries Open`, sub:`Query rate is ${s.queryPct.toFixed(0)}%`, action:'drillAlertQueries()'});
+  const worstDept = Object.entries(s.dept).sort((a,b)=> (b[1].query/(b[1].total||1)) - (a[1].query/(a[1].total||1)))[0];
+  if(worstDept) alerts.push({ic:'⚑', color:'#F0B429', title:`${worstDept[0]} Department`, sub:`Highest query rate at ${Math.round(worstDept[1].query/(worstDept[1].total||1)*100)}%`, action:`drillAlertDept('${worstDept[0]}')`});
+  alerts.push({ic:'✓', color:'#22A35D', title:'Delivery Progress', sub: dPct>=70 ? 'On track overall' : 'Below target — review pending jobs', action:"drillDelivery('all')"});
+  document.getElementById('alertsBox').innerHTML = alerts.map(a=>`
+    <div class="alert-item" onclick="${a.action}" style="cursor:pointer"><div class="alert-ic" style="background:${a.color}">${a.ic}</div>
+      <div><b style="color:${a.color}">${a.title}</b><span>${a.sub}</span></div><span class="alert-chev">›</span></div>`).join('');
+}
+
+function kpiCard(icon,color,bg,label,value,unit,sub,onclick){
+  return `<div class="kpi" onclick="${onclick}">
+    <div class="kpi-icon" style="background:${color}; color:#fff; font-size:26px;">${icon}</div>
+    <div class="kpi-body">
+      <div class="kpi-label" style="color:${color}">${label}</div>
+      <div class="kpi-value" style="color:${color}">${value}${unit?`<span>${unit}</span>`:''}</div>
+      <div class="kpi-sub">${sub}</div>
+    </div></div>`;
+}
+function barRow(label,val,max,color,onclick){
+  const pctWidth = Math.max(4, Math.round(val/max*100));
+  return `<div class="bar-row" ${onclick?`onclick="${onclick}" style="cursor:pointer"`:''}><div class="bar-label">${label}</div>
+    <div class="bar-track"><div class="bar-fill" data-w="${pctWidth}" style="width:0%; max-width:220px; background-color:${color}"></div>
+    <div class="bar-val">${val}</div></div></div>`;
+}
+function animateBars(container){
+  const bars = container.querySelectorAll('.bar-fill[data-w]');
+  requestAnimationFrame(()=>{
+    requestAnimationFrame(()=>{
+      bars.forEach(b=>{ b.style.width = b.dataset.w+'%'; });
+    });
+  });
+}
+function drawDonut(canvasId, data, colors, gauge){
+  const ctx = document.getElementById(canvasId);
+  if(!ctx) return;
+  if(charts[canvasId]) charts[canvasId].destroy();
+  const opts = {
+    cutout: gauge ? '66%' : '58%',
+    plugins:{legend:{display:false}, tooltip:{enabled:true}},
+    animation:{animateRotate:true, animateScale:true, duration:1100, easing:'easeOutCubic'}
+  };
+  if(gauge){ opts.circumference = 180; opts.rotation = 270; }
+  charts[canvasId] = new Chart(ctx, {
+    type:'doughnut',
+    data:{ datasets:[{ data, backgroundColor:colors, borderWidth:0 }]},
+    options: opts
+  });
+}
+function drawTrend(s){
+  const rows = s.rows;
+  const anchor = new Date(); anchor.setHours(0,0,0,0);
+  const dow = anchor.getDay();
+  const weekStart = new Date(anchor); weekStart.setDate(anchor.getDate()-dow);
+  const days = [];
+  for(let i=0;i<7;i++){ const d=new Date(weekStart); d.setDate(weekStart.getDate()+i); days.push(d); }
+  document.getElementById('trendCardTitle').textContent =
+    `WIP TREND (${weekStart.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} – ${days[6].toLocaleDateString('en-GB',{day:'2-digit',month:'short'})})`;
+
+  // Cumulative "as of end of that day" snapshot. Past days are reconstructed from Received/Completion
+  // Date. TODAY is pinned directly to the same numbers as the KPI cards above, so the two can never
+  // drift apart even if a stray/odd date in the tracker would otherwise throw off a recalculation.
+  const todayIdx = days.findIndex(d=>isSameDay(d,anchor));
+  const total = [], delivered = [], wip = [], query = [];
+  days.forEach((d,i)=>{
+    if(d > anchor){ total.push(null); delivered.push(null); wip.push(null); query.push(null); return; }
+    if(i===todayIdx){
+      total.push(s.totalPlanned); delivered.push(s.deliveredAllTime); wip.push(s.totalWIP); query.push(s.queryAllTime);
+      return;
+    }
+    const t = rows.filter(r => !r.receivedDate || r.receivedDate<=d).length;
+    const del = rows.filter(r => r.isDelivered && (!r.completionDate || r.completionDate<=d)).length;
+    const q = rows.filter(r => r.isQuery && (!r.receivedDate || r.receivedDate<=d)).length;
+    total.push(t); delivered.push(del); wip.push(t-del); query.push(q);
+  });
+
+  const ctx = document.getElementById('trendChart');
+  if(charts['trendChart']) charts['trendChart'].destroy();
+  const mkset = (label,data,color,fillIt,shape)=>({
+    label, data, borderColor:color, backgroundColor: fillIt ? color+'1F' : color, fill: !!fillIt,
+    tension:.4, pointStyle:shape||'circle', pointRadius:5.5, pointHoverRadius:8, pointBackgroundColor:color, pointBorderColor:'#fff', pointBorderWidth:2, borderWidth:2.8, spanGaps:false
+  });
+  charts['trendChart'] = new Chart(ctx, {
+    type:'line',
+    data:{ labels: days.map(d=>d.toLocaleDateString('en-GB',{weekday:'short'})+' '+d.getDate()),
+      datasets:[
+        mkset('Total Jobs', total, '#0E2A5B', true, 'circle'),
+        mkset('Total WIP', wip, '#0054EA', false, 'rect'),
+        mkset('Delivered', delivered, '#22A35D', false, 'triangle'),
+        mkset('Query', query, '#FC3E42', false, 'rectRot')
+      ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      animation:{
+        duration:1200, easing:'easeOutCubic',
+        delay: (c)=> c.type==='data' ? c.dataIndex*90 + c.datasetIndex*160 : 0
+      },
+      plugins:{legend:{display:true, position:'top', align:'center', labels:{usePointStyle:true, pointStyle:'circle', font:{size:12, weight:'600'}, color:'#4B5670', boxWidth:9, padding:20}}},
+      layout:{padding:{top:6, bottom:2}},
+      scales:{ x:{ ticks:{font:{size:11.5, weight:'600'}}, grid:{display:false} }, y:{ beginAtZero:true, ticks:{font:{size:10.5}, precision:0}, grid:{color:'#F0F3F8'} } },
+      interaction:{intersect:false, mode:'index'},
+      onHover:(evt, elements)=>{ evt.native.target.style.cursor = elements.length ? 'pointer' : 'default'; },
+      onClick:(evt, elements)=>{
+        if(!elements || !elements.length) return;
+        const el = elements[0];
+        const dayIdx = el.index, dsIdx = el.datasetIndex;
+        const day = days[dayIdx];
+        if(!day || day > anchor) return;
+        const dayLabel = day.toLocaleDateString('en-GB',{weekday:'long', day:'2-digit', month:'short'});
+        const isToday = dayIdx === todayIdx;
+        let filtered, title, color;
+        if(dsIdx===0){
+          filtered = isToday ? allRows() : rows.filter(r=>!r.receivedDate || r.receivedDate<=day);
+          title = 'Total Jobs'; color='#0E2A5B';
+        } else if(dsIdx===1){
+          filtered = isToday ? allRows().filter(r=>r.isOpen) : rows.filter(r=> (!r.receivedDate||r.receivedDate<=day) && !(r.isDelivered && (!r.completionDate||r.completionDate<=day)) );
+          title = 'Total WIP'; color='#0054EA';
+        } else if(dsIdx===2){
+          filtered = rows.filter(r=>r.isDelivered && (!r.completionDate||r.completionDate<=day));
+          title = 'Delivered'; color='#22A35D';
+        } else {
+          filtered = rows.filter(r=>r.isQuery && (!r.receivedDate||r.receivedDate<=day));
+          title = 'Query'; color='#FC3E42';
+        }
+        showDetail(filtered, `${title} — as of ${dayLabel}`, 'WIP Trend', color);
+      }
+    }
+  });
+
+  document.getElementById('trendSummary').innerHTML = `
+    <div class="trend-summary-item"><div class="ts-label">Total jobs today</div><div class="ts-val">${s.totalPlanned}</div></div>
+    <div class="trend-summary-item"><div class="ts-label">Total WIP today</div><div class="ts-val" style="color:var(--blue)">${s.totalWIP}</div></div>
+    <div class="trend-summary-item"><div class="ts-label">Delivered today</div><div class="ts-val" style="color:var(--green)">${s.deliveredAllTime}</div></div>
+    <div class="trend-summary-item"><div class="ts-label">Query today</div><div class="ts-val" style="color:var(--red)">${s.queryAllTime}</div></div>
+  `;
+}
+
+/* ============================================================================
+   RENDER: DEPT TABLE PAGES
+============================================================================ */
+const STATUS_COLORS = { Delivered:'tag-green', Query:'tag-red', 'Query Ans':'tag-orange' };
+function badgeFor(r){
+  if(r.isDelivered) return `<span class="badge" style="background:var(--green-pale); color:var(--green)">${r.statusRaw||'Delivered'}</span>`;
+  if(r.isQuery) return `<span class="badge" style="background:var(--red-pale); color:var(--red)">${r.statusRaw||'Query'}</span>`;
+  if(r.dueCat==='overdue') return `<span class="badge" style="background:var(--red-pale); color:var(--red)">Overdue</span>`;
+  if(r.dueCat==='hold') return `<span class="badge" style="background:#EEF0F4; color:var(--text-mid)">On Hold</span>`;
+  return `<span class="badge" style="background:var(--blue-pale); color:var(--blue)">${r.statusRaw||'WIP'}</span>`;
+}
+
+let deptFilter = {}; let deptSearch = {};
+
+function renderDeptPage(dept){
+  const el = document.getElementById('page-'+dept.toLowerCase());
+  if(!LOADED){ el.innerHTML = emptyStateHTML(dept); return; }
+  const rows = RAW[dept] || [];
+  if(!(dept in deptFilter)) deptFilter[dept]='all';
+  if(!(dept in deptSearch)) deptSearch[dept]='';
+
+  el.innerHTML = `
+    <div class="toolbar">
+      <input class="search-input" placeholder="Search sale order, description..." value="${deptSearch[dept]}" id="search-${dept}">
+      ${['all','pending','query','overdue','hold','delivered'].map(f=>`<button class="filter-chip ${deptFilter[dept]===f?'active':''}" data-f="${f}">${f[0].toUpperCase()+f.slice(1)}</button>`).join('')}
+    </div>
+    <div class="row-count" id="count-${dept}"></div>
+    <div class="table-wrap"><div class="table-scroll">
+    <table><thead><tr>
+      <th>Sale Order</th><th>Service Order</th><th>Job Type</th><th>Description</th><th>Status</th><th>Due</th><th>Operator</th><th>Received</th>
+    </tr></thead><tbody id="tbody-${dept}"></tbody></table>
+    </div></div>
+  `;
+  el.querySelector(`#search-${dept}`).addEventListener('input', e=>{ deptSearch[dept]=e.target.value; renderDeptTable(dept); });
+  el.querySelectorAll('.filter-chip').forEach(btn=>{
+    btn.addEventListener('click', ()=>{ deptFilter[dept]=btn.dataset.f; renderDeptPage(dept); });
+  });
+  renderDeptTable(dept);
+}
+
+function renderDeptTable(dept){
+  const rows = RAW[dept]||[];
+  const f = deptFilter[dept]||'all';
+  const q = (deptSearch[dept]||'').toLowerCase();
+  let filtered = rows.filter(r=>{
+    if(f==='pending' && !(r.isOpen && !r.isQuery && r.dueCat!=='overdue' && r.dueCat!=='hold')) return false;
+    if(f==='query' && !r.isQuery) return false;
+    if(f==='overdue' && r.dueCat!=='overdue') return false;
+    if(f==='hold' && r.dueCat!=='hold') return false;
+    if(f==='delivered' && !r.isDelivered) return false;
+    if(q && !(String(r.saleOrder).toLowerCase().includes(q) || r.description.toLowerCase().includes(q) || String(r.serviceOrder).toLowerCase().includes(q))) return false;
+    return true;
+  });
+  document.getElementById('count-'+dept).textContent = `${filtered.length} of ${rows.length} jobs`;
+  document.getElementById('tbody-'+dept).innerHTML = filtered.slice(0,500).map(r=>`
+    <tr><td>${r.saleOrder}</td><td>${r.serviceOrder}</td><td>${r.jobType}</td>
+    <td style="max-width:280px;">${r.description}</td>
+    <td>${badgeFor(r)}</td>
+    <td>${r.dueRaw||'—'}</td>
+    <td>${r.operator||'—'}</td>
+    <td>${r.receivedDate ? r.receivedDate.toLocaleDateString('en-GB',{day:'2-digit',month:'short'}) : '—'}</td></tr>
+  `).join('') || `<tr><td colspan="8" style="text-align:center; padding:26px; color:var(--text-dim);">No matching jobs</td></tr>`;
+}
+
+function emptyStateHTML(label){
+  return `<div class="empty-state"><h3>No data loaded</h3><p>Load the tracker workbook to see ${label} jobs here.</p></div>`;
+}
+
+/* ============================================================================
+   DRILL-DOWN DETAIL PAGE — click any KPI, bar, chip, or alert to see the jobs behind it
+============================================================================ */
+let DETAIL_ROWS = [];
+let DETAIL_FILTER = 'all';
+let DETAIL_SEARCH = '';
+let DETAIL_SUBTITLE = '';
+
+function showDetail(rows, title, subtitle, accent){
+  if(!LOADED){ return; }
+  accent = accent || '#1565D8';
+  DETAIL_ROWS = rows;
+  DETAIL_FILTER = 'all';
+  DETAIL_SEARCH = '';
+  DETAIL_SUBTITLE = subtitle || '';
+  document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+  document.getElementById('page-detail').classList.add('active');
+  const el = document.getElementById('page-detail');
+  el.innerHTML = `
+    <button class="btn btn-ghost" onclick="goPage('summary')" style="margin-bottom:16px;">← Back to Summary</button>
+    <div class="detail-header" style="border-left-color:${accent}">
+      <h2 style="color:${accent}">${title}</h2>
+      <div class="row-count" id="detailCount" style="margin:0;"></div>
+    </div>
+    <div class="toolbar" style="margin-top:18px;">
+      <input class="search-input" placeholder="Search sale order, description..." id="detailSearch">
+      ${['all','pending','query','overdue','hold','delivered'].map(f=>`<button class="filter-chip ${f==='all'?'active':''}" data-f="${f}">${f[0].toUpperCase()+f.slice(1)}</button>`).join('')}
+    </div>
+    <div class="table-wrap" style="margin-top:14px;"><div class="table-scroll">
+    <table><thead><tr><th>Dept</th><th>Sale Order</th><th>Service Order</th><th>Job Type</th><th>Description</th><th>Status</th><th>Due</th><th>Operator</th><th>Received</th></tr></thead>
+    <tbody id="detailTbody"></tbody>
+    </table></div></div>
+  `;
+  el.querySelector('#detailSearch').addEventListener('input', e=>{ DETAIL_SEARCH=e.target.value; renderDetailTable(); });
+  el.querySelectorAll('.filter-chip').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      DETAIL_FILTER = btn.dataset.f;
+      el.querySelectorAll('.filter-chip').forEach(b=>b.classList.toggle('active', b===btn));
+      renderDetailTable();
+    });
+  });
+  renderDetailTable();
+  window.scrollTo(0,0);
+}
+
+function renderDetailTable(){
+  const q = DETAIL_SEARCH.toLowerCase();
+  const f = DETAIL_FILTER;
+  let filtered = DETAIL_ROWS.filter(r=>{
+    if(f==='pending' && !(r.isOpen && !r.isQuery && r.dueCat!=='overdue' && r.dueCat!=='hold')) return false;
+    if(f==='query' && !r.isQuery) return false;
+    if(f==='overdue' && r.dueCat!=='overdue') return false;
+    if(f==='hold' && r.dueCat!=='hold') return false;
+    if(f==='delivered' && !r.isDelivered) return false;
+    if(q && !(String(r.saleOrder).toLowerCase().includes(q) || r.description.toLowerCase().includes(q) || String(r.serviceOrder).toLowerCase().includes(q))) return false;
+    return true;
+  });
+  const countEl = document.getElementById('detailCount');
+  if(countEl) countEl.textContent = `${filtered.length} of ${DETAIL_ROWS.length} jobs${DETAIL_SUBTITLE?' · '+DETAIL_SUBTITLE:''}`;
+  const body = document.getElementById('detailTbody');
+  if(body) body.innerHTML = filtered.slice(0,1000).map(r=>`<tr><td>${r.dept}</td><td>${r.saleOrder}</td><td>${r.serviceOrder}</td><td>${r.jobType}</td>
+      <td style="max-width:260px">${r.description}</td><td>${badgeFor(r)}</td><td>${r.dueRaw||'—'}</td><td>${r.operator||'—'}</td>
+      <td>${r.receivedDate?r.receivedDate.toLocaleDateString('en-GB',{day:'2-digit',month:'short'}):'—'}</td></tr>`).join('')
+      || `<tr><td colspan="9" style="text-align:center; padding:26px; color:var(--text-dim);">No jobs match this view</td></tr>`;
+}
+
+function drillTotalWIP(){ showDetail(allRows().filter(r=>r.isOpen), 'Total WIP', 'Overall open jobs', '#1565D8'); }
+function drillTotalPlanned(){ showDetail(allRows(), 'Total Jobs', 'All jobs, all-time', '#7C4DFF'); }
+function drillDeliveredAllTime(){ showDetail(allRows().filter(r=>r.isDelivered), 'Delivered', 'Completed, all-time', '#22A35D'); }
+function drillYetToDeliverAllTime(){ showDetail(allRows().filter(r=>r.isOpen && !r.isQuery), 'Yet to Deliver', 'Total jobs − Delivered − Query', '#FA7309'); }
+function drillTodaysPlan(){ showDetail(allRows().filter(r=>r.dueCat==='today'), "Today's Plan", 'Due today, all statuses', '#7C4DFF'); }
+function drillDeliveredToday(){ const t=new Date(); showDetail(allRows().filter(r=>r.isDelivered && isSameDay(r.completionDate,t)), 'Delivered Today', 'Completed today', '#22A35D'); }
+function drillYetToDeliver(){ showDetail(allRows().filter(r=>r.isOpen && r.dueCat==='today'), 'Yet to Deliver', 'Due today, still open', '#FA7309'); }
+function drillQueryPct(){ showDetail(allRows().filter(r=>r.isQuery), 'Query Jobs', 'All query jobs, all-time', '#FC3E42'); }
+function drillDueBucket(cat,label){
+  const colors = {later:'#00377F', tomorrow:'#0054EA', today:'#FA7309', overdue:'#FC3E42', hold:'#9AA5B8', other:'#C7D2E4'};
+  showDetail(allRows().filter(r=>r.isOpen && r.dueCat===cat), label, 'WIP Status Breakdown', colors[cat]||'#1565D8');
+}
+function drillDept(dept,kind,label){
+  let rows = (RAW[dept]||[]);
+  const colors = {delivered:'#22A35D', pending:'#00377F', query:'#FC3E42', open:'#1565D8'};
+  if(kind==='delivered') rows = rows.filter(r=>r.isDelivered);
+  else if(kind==='pending') rows = rows.filter(r=>r.isOpen && !r.isQuery);
+  else if(kind==='query') rows = rows.filter(r=>r.isOpen && r.isQuery);
+  else if(kind==='open') rows = rows.filter(r=>r.isOpen);
+  showDetail(rows, `${dept} — ${label}`, 'WIP by Account', colors[kind]||'#1565D8');
+}
+function drillDelivery(kind){
+  if(kind==='delivered') showDetail(allRows().filter(r=>r.isDelivered), 'All Delivered Jobs', 'Delivery Progress', '#22A35D');
+  else if(kind==='open') showDetail(allRows().filter(r=>r.isOpen), 'All Open Jobs', 'Delivery Progress', '#FA7309');
+  else showDetail(allRows(), 'All Jobs', 'Delivery Progress', '#0E2A5B');
+}
+function drillQuerySummary(kind){
+  if(kind==='total') showDetail(allRows().filter(r=>r.isQuery), 'All Query Jobs', 'Query Summary', '#FC3E42');
+  else if(kind==='open') showDetail(allRows().filter(r=>r.statusHigh==='Query'), 'Open Queries', 'Query Summary', '#FC3E42');
+  else showDetail(allRows().filter(r=>r.statusHigh==='Query Ans'), 'Resolved Queries', 'Query Summary', '#22A35D');
+}
+function drillPriority(level){
+  const colors = {High:'#FC3E42', Medium:'#FA7309', Low:'#22A35D'};
+  const match = {
+    High: r=>r.dueCat==='overdue' || r.dueCat==='today',
+    Medium: r=>r.dueCat==='tomorrow',
+    Low: r=>r.dueCat==='later' || r.dueCat==='hold' || r.dueCat==='other'
+  };
+  showDetail(allRows().filter(r=>r.isOpen && match[level](r)), `${level} Priority Jobs`, 'WIP by Priority — Overdue/Due Today = High, Due Tomorrow = Medium, Future/Hold = Low', colors[level]);
+}
+function drillOverdue(){ showDetail(allRows().filter(r=>r.isOpen && r.dueCat==='overdue'), 'Overdue Jobs', 'Alerts & Highlights', '#FC3E42'); }
+function drillAlertQueries(){ showDetail(allRows().filter(r=>r.isOpen && r.isQuery), 'Open Queries', 'Alerts & Highlights', '#FA7309'); }
+function drillAlertDept(dept){ showDetail((RAW[dept]||[]).filter(r=>r.isOpen && r.isQuery), `${dept} — Query Jobs`, 'Alerts & Highlights', '#F0B429'); }
+
+/* ============================================================================
+   RENDER: TRENDS PAGE
+============================================================================ */
+function renderTrendsPage(){
+  const el = document.getElementById('page-trends');
+  if(!LOADED){ el.innerHTML = emptyStateHTML('trend'); return; }
+  const rows = allRows();
+  const byType = {};
+  rows.forEach(r=>{ const t=r.jobType||'Unspecified'; byType[t]=(byType[t]||0)+1; });
+  const sortedTypes = Object.entries(byType).sort((a,b)=>b[1]-a[1]).slice(0,10);
+
+  el.innerHTML = `
+    <div class="grid-2" style="grid-template-columns:1.6fr 1fr;">
+      <div class="card"><div class="card-title">JOBS RECEIVED — LAST 30 DAYS</div><canvas id="trendChart2" height="90"></canvas></div>
+      <div class="card"><div class="card-title">JOBS BY TYPE (TOP 10)</div><div id="typeBars"></div></div>
+    </div>
+  `;
+  const tMax = Math.max(1, ...sortedTypes.map(t=>t[1]));
+  document.getElementById('typeBars').innerHTML = sortedTypes.map(([t,c])=>barRow(t,c,tMax,'var(--blue)')).join('');
+  animateBars(document.getElementById('typeBars'));
+
+  const days = []; const today = new Date(); today.setHours(0,0,0,0);
+  for(let i=29;i>=0;i--){ const d=new Date(today); d.setDate(d.getDate()-i); days.push(d); }
+  const counts = days.map(d=> rows.filter(r=> r.receivedDate && isSameDay(r.receivedDate,d)).length );
+  const ctx = document.getElementById('trendChart2');
+  if(charts['trendChart2']) charts['trendChart2'].destroy();
+  charts['trendChart2'] = new Chart(ctx, {
+    type:'bar',
+    data:{ labels: days.map(d=>d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})),
+      datasets:[{ label:'Jobs Received', data:counts, backgroundColor:'#1565D8', borderRadius:4 }]},
+    options:{ plugins:{legend:{display:false}}, scales:{ x:{ ticks:{maxTicksLimit:10, font:{size:10}}, grid:{display:false} }, y:{ beginAtZero:true, ticks:{font:{size:10}, precision:0} } } }
+  });
+}
+
+/* ============================================================================
+   RENDER: QUERIES PAGE
+============================================================================ */
+function renderQueriesPage(){
+  const el = document.getElementById('page-queries');
+  if(!LOADED){ el.innerHTML = emptyStateHTML('query'); return; }
+  const rows = allRows().filter(r=>r.isQuery);
+  el.innerHTML = `
+    <div class="row-count">${rows.length} query jobs across EDP / Waters / SN</div>
+    <div class="table-wrap"><div class="table-scroll">
+    <table><thead><tr><th>Dept</th><th>Sale Order</th><th>Description</th><th>Status</th><th>Comments</th><th>Operator</th></tr></thead>
+    <tbody>${rows.map(r=>`<tr><td>${r.dept}</td><td>${r.saleOrder}</td><td style="max-width:260px">${r.description}</td>
+      <td>${badgeFor(r)}</td><td style="max-width:320px">${r.comments||'—'}</td><td>${r.operator||'—'}</td></tr>`).join('') || `<tr><td colspan="6" style="text-align:center; padding:26px; color:var(--text-dim);">No open queries 🎉</td></tr>`}</tbody>
+    </table></div></div>
+  `;
+}
+
+/* ============================================================================
+   RENDER: REPORTS PAGE
+============================================================================ */
+function renderReportsPage(){
+  const el = document.getElementById('page-reports');
+  if(!LOADED){ el.innerHTML = emptyStateHTML('report'); return; }
+  const s = computeSummary();
+  el.innerHTML = `
+    <div class="grid-2" style="grid-template-columns:1fr 1fr;">
+      <div class="card">
+        <div class="card-title">EXPORT DATA</div>
+        <p style="font-size:12.5px; color:var(--text-mid); margin-bottom:14px;">Everything runs locally in your browser — exports are generated on the fly, nothing is uploaded.</p>
+        <button class="btn btn-primary" style="background:var(--blue); color:#fff; margin-bottom:8px; width:100%; justify-content:center;" onclick="exportCSV('all')">⬇ All Jobs (CSV)</button>
+        <button class="btn btn-ghost" style="background:var(--red-pale); color:var(--red); margin-bottom:8px; width:100%; justify-content:center;" onclick="exportCSV('overdue')">⬇ Overdue Jobs (CSV)</button>
+        <button class="btn btn-ghost" style="background:var(--orange-pale); color:#B45309; width:100%; justify-content:center;" onclick="exportCSV('query')">⬇ Query Jobs (CSV)</button>
+      </div>
+      <div class="card">
+        <div class="card-title">DAILY STANDUP SUMMARY</div>
+        <div style="font-size:12.5px; line-height:1.9; color:var(--text-mid); background:#F7F9FC; border-radius:10px; padding:14px;">
+          Total WIP: <b>${s.totalWIP}</b><br>
+          Due today: <b>${s.todaysPlan}</b> · Delivered today: <b>${s.deliveredToday}</b> · Still open (due today): <b>${s.yetToDeliver}</b><br>
+          Overdue: <b style="color:var(--red)">${s.buckets.overdue}</b> · On hold: <b>${s.buckets.hold}</b><br>
+          Open queries: <b style="color:var(--red)">${s.openQueries}</b> · Answered, pending next step: <b>${s.answeredQueries}</b><br>
+          EDP open: <b>${s.dept.EDP.openTotal}</b> · Waters open: <b>${s.dept.Waters.openTotal}</b> · SN open: <b>${s.dept.SN.openTotal}</b>
+        </div>
+      </div>
+    </div>
+  `;
+}
+function exportCSV(mode){
+  let rows = allRows();
+  if(mode==='overdue') rows = rows.filter(r=>r.dueCat==='overdue');
+  if(mode==='query') rows = rows.filter(r=>r.isQuery);
+  const headers = ['Dept','Sale Order','Service Order','Job Type','Description','Status','Due','Operator','Comments'];
+  const csv = [headers.join(',')].concat(rows.map(r=>[r.dept,r.saleOrder,r.serviceOrder,r.jobType,csvSafe(r.description),r.statusRaw,r.dueRaw,r.operator,csvSafe(r.comments)].join(','))).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `wip_${mode}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+function csvSafe(s){ return '"'+String(s||'').replace(/"/g,'""')+'"'; }
+document.getElementById('exportBtn').addEventListener('click', ()=> LOADED ? exportCSV('all') : alert('Load the tracker first.'));
+
+/* ============================================================================
+   RENDER: SETTINGS PAGE
+============================================================================ */
+function renderSettingsPage(){
+  const el = document.getElementById('page-settings');
+  el.innerHTML = `
+    <div class="settings-block">
+      <h4>How the metrics are computed</h4>
+      <div class="def-row"><b>Total Jobs</b><span>All rows loaded across EDP / Waters / SN, all-time — delivered and open combined.</span></div>
+      <div class="def-row"><b>Total WIP</b><span>Count of all rows whose high-level STATUS is not "Delivered" (open jobs only).</span></div>
+      <div class="def-row"><b>Delivered</b><span>Rows whose high-level STATUS is "Delivered", all-time (not scoped to today).</span></div>
+      <div class="def-row"><b>Yet to Deliver</b><span>Total Jobs − Delivered − Query. The jobs still needing normal processing.</span></div>
+      <div class="def-row"><b>Query Jobs</b><span>All rows with STATUS "Query" or "Query Ans", all-time, with the percentage of Total Jobs shown alongside.</span></div>
+      <div class="def-row"><b>WIP Status Breakdown</b><span>Open rows bucketed by the Due column: Later → Future Due, Tomorrow, Today, Passed → Overdue, Hold/Hold Off → On Hold.</span></div>
+      <div class="def-row"><b>Priority</b><span>Based on due-date urgency, not the raw Priority column: Overdue or Due Today → High. Due Tomorrow → Medium. Future Due, On Hold, or Uncategorised → Low.</span></div>
+      <div class="def-row"><b>Delivery Progress</b><span>Delivered rows vs. all open rows, across the full loaded dataset (not just today).</span></div>
+      <div class="def-row"><b>WIP Trend (30 days)</b><span>Jobs grouped by Received Date, split by their <i>current</i> status — not a historical daily snapshot (this file doesn't store history between loads).</span></div>
+    </div>
+    <div class="settings-block">
+      <h4>Data &amp; privacy</h4>
+      <p style="font-size:12.5px; color:var(--text-mid); line-height:1.7;">
+      The workbook is parsed entirely in your browser using SheetJS — the file never leaves your machine. Nothing is stored between sessions;
+      reloading this page clears the loaded data, so keep the source .xlsx handy to reload each time you check in. The name entered at
+      login is not checked against anything — it's a cosmetic touch only.</p>
+      <button class="btn btn-ghost" style="background:var(--red-pale); color:var(--red); margin-top:10px;" onclick="clearData()">🗑 Clear loaded data</button>
+    </div>
+  `;
+}
+function clearData(){
+  RAW = {EDP:[],Waters:[],SN:[]}; LOADED=false;
+  document.getElementById('statusDot').classList.remove('live');
+  document.getElementById('statusText').textContent='No Data';
+  document.getElementById('summaryEmpty').style.display='block';
+  document.getElementById('summaryContent').style.display='none';
+  goPage('summary');
+}
+
+/* ============================================================================
+   PAGE ROUTER
+============================================================================ */
+function renderPage(id){
+  if(id==='summary'){ if(LOADED) renderSummary(); }
+  else if(['edp','waters','sn'].includes(id)){ renderDeptPage(id==='edp'?'EDP':id==='waters'?'Waters':'SN'); }
+  else if(id==='trends'){ renderTrendsPage(); }
+  else if(id==='queries'){ renderQueriesPage(); }
+  else if(id==='reports'){ renderReportsPage(); }
+  else if(id==='settings'){ renderSettingsPage(); }
+}
+function renderAll(){
+  renderSummary();
+  ['EDP','Waters','SN'].forEach(renderDeptPage);
+  renderTrendsPage(); renderQueriesPage(); renderReportsPage();
+}
+renderSettingsPage();
+</script>
+</body>
+</html>
